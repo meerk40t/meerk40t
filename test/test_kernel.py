@@ -386,3 +386,31 @@ class TestSignalSystem(unittest.TestCase):
 
         finally:
             kernel()
+
+
+class TestSafeEval(unittest.TestCase):
+    """safe_eval backs the `{expr}` placeholders of the loop console command."""
+
+    def test_term_alone(self):
+        from meerk40t.kernel.kernel import safe_eval
+
+        self.assertEqual(safe_eval("i", "i", 3), 3)
+
+    def test_arithmetic_with_term(self):
+        from meerk40t.kernel.kernel import safe_eval
+
+        self.assertEqual(safe_eval("i * 2 + 1", "i", 3), 7)
+        self.assertEqual(safe_eval("-i", "i", 3), -3)
+        self.assertEqual(safe_eval("10 // i", "i", 3), 3)
+
+    def test_unknown_variable_is_refused(self):
+        from meerk40t.kernel.kernel import safe_eval
+
+        with self.assertRaises(ValueError):
+            safe_eval("j + 1", "i", 3)
+
+    def test_unsupported_expression_is_refused(self):
+        from meerk40t.kernel.kernel import safe_eval
+
+        with self.assertRaises(ValueError):
+            safe_eval("i.real", "i", 3)
