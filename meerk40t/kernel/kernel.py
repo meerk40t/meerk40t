@@ -3,6 +3,7 @@ import inspect
 import os
 import re
 import subprocess
+import sys
 import threading
 import time
 import ast
@@ -50,12 +51,14 @@ SAFE_OPERATORS = {
 def safe_eval(expr, term, term_value):
     """
     Safely evaluate arithmetic expressions with <term> as a variable.
-    Supports ast.Constant and ast.Num for compatibility.
+    Supports ast.Constant and, before Python 3.8, ast.Num.
     """
     def _eval(node):
         if isinstance(node, ast.Constant):  # Python 3.8+
             return node.value
-        elif isinstance(node, ast.Num):  # Python <3.8
+        elif sys.version_info < (3, 8) and isinstance(node, ast.Num):
+            # ast.Num was removed in Python 3.14: only look it up where the
+            # parser still produces it.
             return node.n
         elif isinstance(node, ast.BinOp):
             return SAFE_OPERATORS[type(node.op)](
