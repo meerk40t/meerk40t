@@ -14315,7 +14315,7 @@ msgstr ""
 
 #: meerk40t/gui/wxmmain.py:1651
 msgid "by enter or stepping out of the field)"
-msgstr "presionando {enter} o saliendo del campo)"
+msgstr "presionando Intro o saliendo del campo)"
 
 #: meerk40t/gui/wxmmain.py:1661
 msgid "Process input while moving slider handle"
@@ -15047,7 +15047,7 @@ msgstr "Borrar elementos y notas existentes y abrir un nuevo archivo"
 #: meerk40t/gui/wxmmain.py:5355
 msgid " (keep the Shift-Key pressed to be asked for a target location)"
 msgstr ""
-" (mantenga la tecla {Shift} presionada para que se le pregunte por una "
+" (mantenga la tecla Mayús presionada para que se le pregunte por una "
 "ubicación de destino)"
 
 #: meerk40t/gui/wxmmain.py:4081
@@ -26400,3 +26400,1363 @@ msgstr "Acción: 'reset' para restablecer el contador"
 #: meerk40t/kernel/kernel.py:3949
 msgid "Show or reset the global flat() call counter"
 msgstr "Mostrar o restablecer el contador global de llamadas flat()"
+
+#: meerk40t/camera/camera.py:998
+msgid "Bed background: main scene panel not found."
+msgstr "Fondo de la cama: no se encontró el panel de la escena principal."
+
+#: meerk40t/camera/camera.py:600 meerk40t/camera/camera.py:608
+msgid "Camera frame could not be converted for the bed overlay."
+msgstr ""
+"No se pudo convertir el fotograma de la cámara para superponerlo en la cama."
+
+#: meerk40t/camera/camera.py:613
+msgid "Bed overlay could not be sent to the main scene."
+msgstr "No se pudo enviar la superposición de la cama a la escena principal."
+
+#: meerk40t/camera/camera.py:734
+msgid "Camera {n} set to: {uri}"
+msgstr "Cámara {n} configurada en: {uri}"
+
+#: meerk40t/camera/camera.py:1035
+msgid "Bed background applied ({w} x {h} px, {n} bed widget(s))."
+msgstr "Fondo de la cama aplicado ({w} x {h} px, {n} widget(s) de cama)."
+
+#: meerk40t/camera/camera.py:593
+msgid "No camera frame yet — wait for live video, then try again."
+msgstr ""
+"Aún no hay imagen de la cámara: espere a que haya vídeo en directo e "
+"inténtelo de nuevo."
+
+#: meerk40t/camera/camera.py:712
+msgid "Camera {n} could not be opened."
+msgstr "No se pudo abrir la cámara {n}."
+
+#: meerk40t/camera/camera.py:1029
+msgid "Bed photo center pixel RGB: {r}, {g}, {b}."
+msgstr "RGB del píxel central de la foto de la cama: {r}, {g}, {b}."
+
+#: meerk40t/camera/camera.py:586
+msgid ""
+"No camera frame — camera is stopped. Click Reconnect or run: camera{index} "
+"start"
+msgstr ""
+"No hay imagen: la cámara está detenida. Haga clic en Reconectar o ejecute: "
+"camera{index} start"
+
+#: meerk40t/camera/gui/cameracal.py:432
+msgid ""
+"Guide perspective calibration and bed background overlay from the camera"
+msgstr ""
+"Guía para calibrar la perspectiva y superponer el fondo de la cama desde la "
+"cámara"
+
+#: meerk40t/camera/gui/cameracal.py:34
+msgid "Calib TL"
+msgstr "Calib. TL"
+
+#: meerk40t/camera/gui/cameracal.py:35
+msgid "Calib TR"
+msgstr "Calib. TR"
+
+#: meerk40t/camera/gui/cameracal.py:36
+msgid "Calib BR"
+msgstr "Calib. BR"
+
+#: meerk40t/camera/gui/cameracal.py:37
+msgid "Calib BL"
+msgstr "Calib. BL"
+
+#: meerk40t/camera/gui/cameracal.py:51
+msgid ""
+"1. Home the machine ($HY then $HX).\n"
+"2. Open the camera window — live feed on the bed.\n"
+"   If TL is on the wrong corner, click Flip camera 180°.\n"
+"3. Click Reset perspective, then drag the large\n"
+"   coloured TL/TR/BR/BL circles to each bed corner\n"
+"   (Correct Perspective OFF).\n"
+"4. Turn Correct Perspective ON in the camera window.\n"
+"5. Right-click camera → link your DLC32 device.\n"
+"6. Update Background — bed photo appears on the main scene.\n"
+"7. Add corner test marks, run a low-power cut.\n"
+"8. Use Fine alignment (mm) to nudge the overlay — no GRBL change."
+msgstr ""
+"1. Lleve la máquina al inicio ($HY y después $HX).\n"
+"2. Abra la ventana de la cámara: imagen en directo de la cama.\n"
+"   Si TL está en la esquina equivocada, haga clic en Voltear cámara 180°.\n"
+"3. Haga clic en Restablecer perspectiva y arrastre los\n"
+"   círculos grandes de color TL/TR/BR/BL a cada esquina de la cama\n"
+"   (Corregir perspectiva DESACTIVADO).\n"
+"4. ACTIVE Corregir perspectiva en la ventana de la cámara.\n"
+"5. Clic derecho en la cámara → vincule su dispositivo DLC32.\n"
+"6. Actualizar fondo: la foto de la cama aparece en la escena principal.\n"
+"7. Añada marcas de prueba en las esquinas y haga un corte a baja potencia.\n"
+"8. Use Alineación fina (mm) para ajustar la superposición; no cambia GRBL."
+
+#: meerk40t/camera/gui/cameracal.py:72
+msgid "Open camera window"
+msgstr "Abrir ventana de la cámara"
+
+#: meerk40t/camera/gui/cameracal.py:81
+msgid ""
+"Paste: 0 (USB), rtsp://user:pass@IP:8554/stream1,\n"
+"user:pass@IP, or bare IP (defaults to rtsp://IP:8554/profile0)."
+msgstr ""
+"Pegue: 0 (USB), rtsp://user:pass@IP:8554/stream1,\n"
+"user:pass@IP o solo la IP (por defecto rtsp://IP:8554/profile0)."
+
+#: meerk40t/camera/gui/cameracal.py:93
+msgid "Reset perspective"
+msgstr "Restablecer perspectiva"
+
+#: meerk40t/camera/gui/cameracal.py:94 meerk40t/camera/gui/cameracal.py:336
+msgid "Flip camera 180°"
+msgstr "Voltear cámara 180°"
+
+#: meerk40t/camera/gui/cameracal.py:100
+msgid "Update background"
+msgstr "Actualizar fondo"
+
+#: meerk40t/camera/gui/cameracal.py:105
+msgid "Add corner test marks"
+msgstr "Añadir marcas de prueba en las esquinas"
+
+#: meerk40t/camera/gui/cameracal.py:106
+msgid "Zoom scene to bed"
+msgstr "Ajustar vista a la cama"
+
+#: meerk40t/camera/gui/cameracal.py:111
+msgid "Fine alignment (mm)"
+msgstr "Alineación fina (mm)"
+
+#: meerk40t/camera/gui/cameracal.py:115
+msgid ""
+"Shift the bed photo vs the laser grid (steps/mm unchanged).\n"
+"If the burn is right of the mark → Overlay →. Left of mark → Overlay ←.\n"
+"Below the mark → Overlay ↓. Above the mark → Overlay ↑."
+msgstr ""
+"Desplaza la foto de la cama respecto a la cuadrícula del láser (los pasos/mm no cambian).\n"
+"Si el quemado queda a la derecha de la marca → Superposición →. A la izquierda → Superposición ←.\n"
+"Por debajo de la marca → Superposición ↓. Por encima → Superposición ↑."
+
+#: meerk40t/camera/gui/cameracal.py:136
+msgid "Overlay ←"
+msgstr "Superposición ←"
+
+#: meerk40t/camera/gui/cameracal.py:137
+msgid "Overlay →"
+msgstr "Superposición →"
+
+#: meerk40t/camera/gui/cameracal.py:138
+msgid "Overlay ↑"
+msgstr "Superposición ↑"
+
+#: meerk40t/camera/gui/cameracal.py:139
+msgid "Overlay ↓"
+msgstr "Superposición ↓"
+
+#: meerk40t/camera/gui/cameracal.py:150
+msgid "Apply offset"
+msgstr "Aplicar desplazamiento"
+
+#: meerk40t/camera/gui/cameracal.py:151
+msgid "Reset offset"
+msgstr "Restablecer desplazamiento"
+
+#: meerk40t/camera/gui/cameracal.py:157
+msgid "Bed"
+msgstr "Cama"
+
+#: meerk40t/camera/gui/cameracal.py:331
+msgid ""
+"Camera image flipped 180° (horizontal + vertical).\n"
+"\n"
+"Perspective corners were reset — drag TL/TR/BR/BL\n"
+"to the matching bed corners again."
+msgstr ""
+"Imagen de la cámara volteada 180° (horizontal + vertical).\n"
+"\n"
+"Se han restablecido las esquinas de perspectiva: arrastre de nuevo\n"
+"TL/TR/BR/BL a las esquinas correspondientes de la cama."
+
+#: meerk40t/camera/gui/cameracal.py:345
+msgid ""
+"Perspective corners reset.\n"
+"\n"
+"In the camera window: leave Correct Perspective OFF,\n"
+"drag each large labelled circle (TL, TR, BR, BL)\n"
+"onto a bed corner, then turn Correct Perspective ON."
+msgstr ""
+"Esquinas de perspectiva restablecidas.\n"
+"\n"
+"En la ventana de la cámara: deje Corregir perspectiva DESACTIVADO,\n"
+"arrastre cada círculo grande etiquetado (TL, TR, BR, BL)\n"
+"a una esquina de la cama y después ACTIVE Corregir perspectiva."
+
+#: meerk40t/camera/gui/cameracal.py:351
+msgid "Perspective reset"
+msgstr "Perspectiva restablecida"
+
+#: meerk40t/camera/gui/cameracal.py:360
+msgid ""
+"Background sent to the main scene.\n"
+"\n"
+"If nothing appears: link your laser device in the camera\n"
+"right-click menu (...refresh → device), then try again."
+msgstr ""
+"Fondo enviado a la escena principal.\n"
+"\n"
+"Si no aparece nada: vincule su láser en el menú contextual\n"
+"de la cámara (...refresh → dispositivo) e inténtelo de nuevo."
+
+#: meerk40t/camera/gui/cameracal.py:365
+msgid "Background updated"
+msgstr "Fondo actualizado"
+
+#: meerk40t/camera/gui/cameracal.py:392
+msgid ""
+"Four small red squares were added near the bed corners.\n"
+"Assign them to a low-power Cut operation and run a test.\n"
+"If marks are off, nudge camera corners and Update background again."
+msgstr ""
+"Se han añadido cuatro pequeños cuadrados rojos cerca de las esquinas de la cama.\n"
+"Asígnelos a una operación de corte de baja potencia y haga una prueba.\n"
+"Si las marcas no coinciden, ajuste las esquinas de la cámara y vuelva a actualizar el fondo."
+
+#: meerk40t/camera/gui/cameracal.py:397
+msgid "Corner marks added"
+msgstr "Marcas de esquina añadidas"
+
+#: meerk40t/camera/gui/cameracal.py:124
+msgid "Offset X"
+msgstr "Desplazamiento X"
+
+#: meerk40t/camera/gui/cameracal.py:130
+msgid "Offset Y"
+msgstr "Desplazamiento Y"
+
+#: meerk40t/camera/gui/cameracal.py:221
+msgid "(no device)"
+msgstr "(sin dispositivo)"
+
+#: meerk40t/camera/gui/cameracal.py:300
+msgid "Paste a camera address (USB 0, rtsp://…, user:pass@IP, or IP)."
+msgstr "Pegue una dirección de cámara (USB 0, rtsp://…, user:pass@IP o IP)."
+
+#: meerk40t/camera/gui/cameracal.py:301
+msgid "Connect camera"
+msgstr "Conectar cámara"
+
+#: meerk40t/camera/gui/cameracal.py:417
+msgid "Camera Calib"
+msgstr "Calib. de cámara"
+
+#: meerk40t/camera/gui/cameracal.py:419
+msgid "Guided camera bed calibration"
+msgstr "Calibración guiada de la cama con cámara"
+
+#: meerk40t/camera/gui/cameracal.py:225
+msgid ""
+"Device: {label}\n"
+"Bed: {w} × {h}\n"
+"Scene bounds: X {x0:.1f}…{x1:.1f}, Y {y0:.1f}…{y1:.1f}"
+msgstr ""
+"Dispositivo: {label}\n"
+"Cama: {w} × {h}\n"
+"Límites de la escena: X {x0:.1f}…{x1:.1f}, Y {y0:.1f}…{y1:.1f}"
+
+#: meerk40t/camera/gui/cameracal.py:257 meerk40t/camera/gui/cameracal.py:272
+msgid "Open the camera window first."
+msgstr "Abra primero la ventana de la cámara."
+
+#: meerk40t/camera/gui/cameracal.py:258 meerk40t/camera/gui/cameracal.py:273
+msgid "Fine alignment"
+msgstr "Alineación fina"
+
+#: meerk40t/camera/gui/cameracal.py:323
+msgid "Camera not available yet. Open the camera window first."
+msgstr ""
+"La cámara aún no está disponible. Abra primero la ventana de la cámara."
+
+#: meerk40t/camera/gui/cameracal.py:324
+msgid "Flip camera"
+msgstr "Voltear cámara"
+
+#: meerk40t/camera/gui/camerapanel.py:437
+msgid "Update image: sending frame to main scene..."
+msgstr "Actualizar imagen: enviando fotograma a la escena principal..."
+
+#: meerk40t/camera/gui/camerapanel.py:1359
+msgid ""
+"Paste camera address: USB index (0), full rtsp:// URL,\n"
+"user:pass@IP[:port][/path], or bare IP/hostname."
+msgstr ""
+"Pegue la dirección de la cámara: índice USB (0), URL rtsp:// completa,\n"
+"user:pass@IP[:puerto][/ruta] o solo IP/nombre de host."
+
+#: meerk40t/camera/gui/camerapanel.py:746
+msgid "Flip horizontal"
+msgstr "Voltear horizontalmente"
+
+#: meerk40t/camera/gui/camerapanel.py:773
+msgid "Flip 180° (upside down)"
+msgstr "Voltear 180° (boca abajo)"
+
+#: meerk40t/camera/gui/camerapanel.py:124
+msgid "Camera {index} (Unavailable)"
+msgstr "Cámara {index} (no disponible)"
+
+#: meerk40t/camera/gui/camerapanel.py:1352
+msgid ""
+"Connect camera {index} using the pasted address.\n"
+"Examples: 0 (USB webcam), rtsp://user:pass@192.168.1.50:8554/stream1,\n"
+"user:pass@192.168.1.50, or bare IP 192.168.1.50"
+msgstr ""
+"Conectar la cámara {index} con la dirección pegada.\n"
+"Ejemplos: 0 (cámara web USB), rtsp://user:pass@192.168.1.50:8554/stream1,\n"
+"user:pass@192.168.1.50 o solo la IP 192.168.1.50"
+
+#: meerk40t/camera/gui/camerapanel.py:127
+msgid "Camera service not initialized; panel disabled for camera {index}."
+msgstr ""
+"Servicio de cámara no inicializado; panel desactivado para la cámara "
+"{index}."
+
+#: meerk40t/grbl/device.py:164
+msgid ""
+"On this machine Y goes negative into the bed (0 at top). Leave Flip Y on "
+"with Home corner top-left, or Y jogs can trigger GRBL ALARM:2 (soft limit)."
+msgstr ""
+"En esta máquina, Y es negativo hacia el interior de la cama (0 arriba). Deje"
+" Voltear Y activado con la esquina de inicio arriba a la izquierda; de lo "
+"contrario, los movimientos en Y pueden provocar ALARM:2 de GRBL (límite por "
+"software)."
+
+#: meerk40t/grbl/device.py:496
+msgid "Sequential homing ($HY then $HX)"
+msgstr "Búsqueda de inicio secuencial ($HY y después $HX)"
+
+#: meerk40t/grbl/device.py:498
+msgid ""
+"For MKS DLC32 / top-left limits: home Y then X separately instead of $H. "
+"Avoids ALARM:1 stopping ~50 mm before switches."
+msgstr ""
+"Para MKS DLC32 / finales de carrera arriba a la izquierda: busca el inicio "
+"de Y y luego el de X por separado en lugar de $H. Evita que ALARM:1 detenga "
+"la máquina unos 50 mm antes de los finales de carrera."
+
+#: meerk40t/grbl/device.py:713
+msgid ""
+"LF (\\n) is required for MKS DLC32 SD card files. CR (\\r) is legacy; CRLF "
+"for some serial hosts."
+msgstr ""
+"LF (\\n) es obligatorio para archivos de tarjeta SD de MKS DLC32. CR (\\r) "
+"es antiguo; CRLF para algunos equipos serie."
+
+#: meerk40t/grbl/device.py:838
+msgid "Prepare Plan exports for SD card"
+msgstr "Preparar las exportaciones del Plan para tarjeta SD"
+
+#: meerk40t/grbl/device.py:839
+msgid ""
+"After Laser → Plan → Export, patch the file for MKS DLC32 SD: LF line "
+"endings, M3 laser mode, remove G28. Home on the panel ($HY / $HX) before "
+"Execute."
+msgstr ""
+"Después de Láser → Plan → Exportar, adapta el archivo para la SD de MKS "
+"DLC32: finales de línea LF, modo láser M3 y sin G28. Vaya al inicio desde el"
+" panel ($HY / $HX) antes de Ejecutar."
+
+#: meerk40t/grbl/device.py:1191
+msgid "Exporting to {filename}..."
+msgstr "Exportando a {filename}..."
+
+#: meerk40t/grbl/device.py:1221
+msgid "Patching for MKS SD card..."
+msgstr "Adaptando para tarjeta SD de MKS..."
+
+#: meerk40t/grbl/device.py:1230
+msgid "Export succeeded (SD-ready): {filename}"
+msgstr "Exportación correcta (lista para SD): {filename}"
+
+#: meerk40t/grbl/driver.py:687
+msgid "Rotary mode: homing X axis only ($HX). Y is the chuck — do not $HY."
+msgstr ""
+"Modo rotatorio: buscando el inicio solo del eje X ($HX). Y es el mandril: no"
+" use $HY."
+
+#: meerk40t/grbl/driver.py:694
+msgid ""
+"Rotary mode: physical homing blocked. Console: $HX for X only, or disable "
+"rotary mode for flat-bed."
+msgstr ""
+"Modo rotatorio: inicio físico bloqueado. Consola: $HX solo para X, o "
+"desactive el modo rotatorio para usar la cama plana."
+
+#: meerk40t/grbl/plugin.py:85
+msgid "K40 CO2 — MKS DLC32 (405×285 mm)"
+msgstr "K40 CO2 — MKS DLC32 (405×285 mm)"
+
+#: meerk40t/grbl/plugin.py:86
+msgid ""
+"K40-style CO2 with Makerbase MKS DLC32 (Grbl 1.1h). Bed 405×285 mm, Swap XY,"
+" Wi-Fi TCP defaults for Meerkat. Tune power/speed after Material Test."
+msgstr ""
+"CO2 tipo K40 con Makerbase MKS DLC32 (Grbl 1.1h). Cama de 405×285 mm, "
+"Intercambiar XY, valores TCP por Wi-Fi predeterminados para Meerkat. Ajuste "
+"potencia/velocidad tras la prueba de material."
+
+#: meerk40t/grbl/plugin.py:619
+msgid "Prepared for SD card (LF lines{mode})."
+msgstr "Preparado para tarjeta SD (líneas LF{mode})."
+
+#: meerk40t/grbl/plugin.py:620
+msgid ", M3 laser mode"
+msgstr ", modo láser M3"
+
+#: meerk40t/grbl/gui/esp3dfilemgr.py:51
+msgid "Select file to run:"
+msgstr "Seleccione el archivo a ejecutar:"
+
+#: meerk40t/grbl/gui/esp3dfilemgr.py:58 meerk40t/grbl/gui/esp3dfilemgr.py:111
+#: meerk40t/grbl/gui/esp3dfilemgr.py:148
+msgid "Selected: (none)"
+msgstr "Seleccionado: (ninguno)"
+
+#: meerk40t/grbl/gui/esp3dfilemgr.py:128
+msgid "Files on SD card:\n"
+msgstr "Archivos en la tarjeta SD:\n"
+
+#: meerk40t/grbl/gui/esp3dfilemgr.py:254
+msgid "Confirm Execute"
+msgstr "Confirmar ejecución"
+
+#: meerk40t/grbl/gui/esp3dfilemgr.py:240
+msgid "Choose a file from the dropdown first."
+msgstr "Elija primero un archivo de la lista desplegable."
+
+#: meerk40t/grbl/gui/esp3dfilemgr.py:175
+msgid ""
+"Error: ESP3D upload is not enabled.\n"
+"Configuration → Device → ESP3D Upload → Enable.\n"
+msgstr ""
+"Error: la carga ESP3D no está habilitada.\n"
+"Configuración → Dispositivo → Carga ESP3D → Habilitar.\n"
+
+#: meerk40t/grbl/gui/esp3dfilemgr.py:248
+msgid ""
+"Run this file on the laser?\n"
+"\n"
+"{filename}\n"
+"\n"
+"Home first ($HY then $HX).\n"
+"\n"
+"If this file was uploaded before today, delete it and use Console → esp3d_upload_run -e instead (LF lines + M3 laser)."
+msgstr ""
+"¿Ejecutar este archivo en el láser?\n"
+"\n"
+"{filename}\n"
+"\n"
+"Vaya antes al inicio ($HY y después $HX).\n"
+"\n"
+"Si este archivo se subió antes de hoy, elimínelo y use Consola → esp3d_upload_run -e en su lugar (líneas LF + láser M3)."
+
+#: meerk40t/grbl/gui/esp3dfilemgr.py:109
+msgid "Selected: {name}"
+msgstr "Seleccionado: {name}"
+
+#: meerk40t/grbl/gui/esp3dfilemgr.py:224
+msgid ""
+"Pick a file from the dropdown, then click Execute.\n"
+"Old SD files may need re-upload (esp3d_upload_run) for M3 + LF.\n"
+msgstr ""
+"Elija un archivo de la lista desplegable y haga clic en Ejecutar.\n"
+"Los archivos SD antiguos pueden necesitar volver a subirse (esp3d_upload_run) para M3 + LF.\n"
+
+#: meerk40t/grbl/gui/esp3dfilemgr.py:314
+msgid ""
+"Fix: Console → esp3d_upload_run -e (fresh LF + M3 file), or Clear All old "
+"files first.\n"
+msgstr ""
+"Solución: Consola → esp3d_upload_run -e (archivo nuevo con LF + M3), o borre"
+" primero todos los archivos antiguos con Borrar todo.\n"
+
+#: meerk40t/grbl/gui/esp3dfilemgr.py:304
+msgid "✓ {message}\n"
+msgstr "✓ {message}\n"
+
+#: meerk40t/grbl/gui/esp3dfilemgr.py:309
+msgid "✗ {message}\n"
+msgstr "✗ {message}\n"
+
+#: meerk40t/grbl/gui/esp3dfilemgr.py:322
+msgid "Board: {resp}\n"
+msgstr "Placa: {resp}\n"
+
+#: meerk40t/grbl/gui/esp3dfilemgr.py:305
+msgid "File execution started"
+msgstr "Ejecución del archivo iniciada"
+
+#: meerk40t/grbl/gui/esp3dfilemgr.py:310
+msgid "Execution failed"
+msgstr "La ejecución ha fallado"
+
+#: meerk40t/grbl/gui/esp3dupload.py:33
+msgid ""
+"SD card filename (8.3 format).\n"
+"Use up to 8 characters before .gc — e.g. logo01.gc, cut001.gc.\n"
+"Same name overwrites the previous file on the card (easy rerun)."
+msgstr ""
+"Nombre de archivo en la tarjeta SD (formato 8.3).\n"
+"Use hasta 8 caracteres antes de .gc, p. ej. logo01.gc, cut001.gc.\n"
+"Un nombre repetido sobrescribe el archivo anterior de la tarjeta (facilita repetir)."
+
+#: meerk40t/grbl/gui/esp3dupload.py:41
+msgid "ESP3D upload filename"
+msgstr "Nombre de archivo para carga ESP3D"
+
+#: meerk40t/grbl/gui/esp3dupload.py:50
+msgid ""
+"Invalid filename.\n"
+"\n"
+"Use up to 8 letters/numbers, then .gc\n"
+"(example: mycut01.gc)."
+msgstr ""
+"Nombre de archivo no válido.\n"
+"\n"
+"Use hasta 8 letras/números y luego .gc\n"
+"(ejemplo: mycut01.gc)."
+
+#: meerk40t/grbl/gui/esp3dupload.py:55
+msgid "ESP3D upload"
+msgstr "Carga ESP3D"
+
+#: meerk40t/grbl/gui/gui.py:163
+msgid "(right click: upload only; you choose the SD filename)"
+msgstr ""
+"(clic derecho: solo subir; usted elige el nombre del archivo en la SD)"
+
+#: meerk40t/gui/batchrun.py:413
+msgid ""
+"Import CSV data and run repeated jobs with {variable} text substitution"
+msgstr ""
+"Importar datos CSV y ejecutar trabajos repetidos sustituyendo el texto de "
+"cada {variable}"
+
+#: meerk40t/gui/batchrun.py:83
+msgid "CSV data"
+msgstr "Datos CSV"
+
+#: meerk40t/gui/batchrun.py:99
+msgid "First row"
+msgstr "Primera fila"
+
+#: meerk40t/gui/batchrun.py:108
+msgid "Row"
+msgstr "Fila"
+
+#: meerk40t/gui/batchrun.py:113
+msgid "Row 0 / 0"
+msgstr "Fila 0 / 0"
+
+#: meerk40t/gui/batchrun.py:124
+msgid "After each job completes, run the next row automatically"
+msgstr "Al terminar cada trabajo, ejecutar la fila siguiente automáticamente"
+
+#: meerk40t/gui/batchrun.py:129
+msgid "Preview (text with {variables})"
+msgstr "Vista previa (texto con {variables})"
+
+#: meerk40t/gui/batchrun.py:137
+msgid "Current row values"
+msgstr "Valores de la fila actual"
+
+#: meerk40t/gui/batchrun.py:146
+msgid "Apply row to design"
+msgstr "Aplicar fila al diseño"
+
+#: meerk40t/gui/batchrun.py:147
+msgid "Run current row"
+msgstr "Ejecutar fila actual"
+
+#: meerk40t/gui/batchrun.py:148
+msgid "Run all rows"
+msgstr "Ejecutar todas las filas"
+
+#: meerk40t/gui/batchrun.py:149
+msgid "Stop batch"
+msgstr "Detener lote"
+
+#: meerk40t/gui/batchrun.py:175 meerk40t/gui/batchrun.py:393
+#: meerk40t/gui/wxmmain.py:1069
+msgid "CSV Batch Run"
+msgstr "Ejecución por lotes CSV"
+
+#: meerk40t/gui/batchrun.py:340
+msgid "Batch stopped."
+msgstr "Lote detenido."
+
+#: meerk40t/gui/batchrun.py:363
+msgid "Batch stopped — job was aborted."
+msgstr "Lote detenido: se canceló el trabajo."
+
+#: meerk40t/gui/batchrun.py:116
+msgid "Go to"
+msgstr "Ir a"
+
+#: meerk40t/gui/batchrun.py:197
+msgid "No CSV loaded"
+msgstr "Ningún CSV cargado"
+
+#: meerk40t/gui/batchrun.py:218
+msgid "Import a CSV with column headers matching your {variables}."
+msgstr ""
+"Importe un CSV cuyos encabezados de columna coincidan con sus {variables}."
+
+#: meerk40t/gui/batchrun.py:227
+msgid ""
+"No text elements with {variables} found.\n"
+"Add text like Hello {name} and ensure CSV columns match."
+msgstr ""
+"No se encontraron elementos de texto con {variables}.\n"
+"Añada un texto como Hola {name} y compruebe que las columnas del CSV coincidan."
+
+#: meerk40t/gui/batchrun.py:262
+msgid "Choose a valid CSV file first."
+msgstr "Elija primero un archivo CSV válido."
+
+#: meerk40t/gui/batchrun.py:267
+msgid "CSV import warnings:"
+msgstr "Advertencias de la importación CSV:"
+
+#: meerk40t/gui/batchrun.py:317 meerk40t/gui/batchrun.py:328
+msgid "Import a CSV first."
+msgstr "Importe primero un CSV."
+
+#: meerk40t/gui/batchrun.py:383
+msgid "CSV Batch"
+msgstr "Lote CSV"
+
+#: meerk40t/gui/batchrun.py:385
+msgid "Run jobs from CSV wordlist rows"
+msgstr "Ejecutar trabajos a partir de las filas de un CSV"
+
+#: meerk40t/gui/batchrun.py:395
+msgid "Batch personalization from CSV"
+msgstr "Personalización por lotes desde CSV"
+
+#: meerk40t/gui/batchrun.py:100
+msgid "Auto"
+msgstr "Auto"
+
+#: meerk40t/gui/batchrun.py:100
+msgid "Data"
+msgstr "Datos"
+
+#: meerk40t/gui/batchrun.py:100
+msgid "Headers"
+msgstr "Encabezados"
+
+#: meerk40t/gui/batchrun.py:252
+msgid "Choose a CSV file"
+msgstr "Elija un archivo CSV"
+
+#: meerk40t/gui/batchrun.py:274
+msgid "Imported {cols} columns, {rows} rows."
+msgstr "Importadas {cols} columnas y {rows} filas."
+
+#: meerk40t/gui/batchrun.py:289
+msgid "Applied row {row} to the design."
+msgstr "Fila {row} aplicada al diseño."
+
+#: meerk40t/gui/batchrun.py:323
+msgid "Running row {row} of {total}."
+msgstr "Ejecutando fila {row} de {total}."
+
+#: meerk40t/gui/batchrun.py:335
+msgid "Batch started at row 1 of {total}."
+msgstr "Lote iniciado en la fila 1 de {total}."
+
+#: meerk40t/gui/batchrun.py:356
+msgid "Batch continuing — row {row} of {total}."
+msgstr "El lote continúa: fila {row} de {total}."
+
+#: meerk40t/gui/batchrun.py:207
+msgid "Row {current} of {total}"
+msgstr "Fila {current} de {total}"
+
+#: meerk40t/gui/batchrun.py:351
+msgid "Batch complete — {total} rows processed."
+msgstr "Lote completado: {total} filas procesadas."
+
+#: meerk40t/gui/laserpanel.py:574 meerk40t/gui/laserpanel.py:513
+msgid "No job running"
+msgstr "Ningún trabajo en ejecución"
+
+#: meerk40t/gui/laserpanel.py:61
+msgid ""
+"Nothing to burn. Operations need assigned shapes (check the Operations tree "
+"after Create Pattern)."
+msgstr ""
+"No hay nada que quemar. Las operaciones necesitan formas asignadas (revise "
+"el árbol de Operaciones después de Crear patrón)."
+
+#: meerk40t/gui/laserpanel.py:65 meerk40t/gui/laserpanel.py:73
+msgid "Queue Job"
+msgstr "Poner trabajo en cola"
+
+#: meerk40t/gui/laserpanel.py:72
+msgid "Connect your laser device first (Laser tab → Connect)."
+msgstr "Conecte primero su láser (pestaña Láser → Conectar)."
+
+#: meerk40t/gui/laserpanel.py:80
+msgid ""
+"Some shapes are not assigned to any operation (Operations tree → yellow Unassigned bar, or Elements still outside Cut/Engrave).\n"
+"\n"
+"Only assigned shapes are sent to the laser — e.g. the outer frame may cut while inner detail is skipped.\n"
+"\n"
+"Fix: expand your Cut op → Re-Classify, enable Fill on Cut if inner art has fill but no stroke, or drag shapes onto the Cut op.\n"
+"\n"
+"Queue anyway?"
+msgstr ""
+"Algunas formas no están asignadas a ninguna operación (árbol de Operaciones → barra amarilla No asignado, o Elementos todavía fuera de Cortar/Grabar).\n"
+"\n"
+"Solo se envían al láser las formas asignadas: p. ej., puede cortarse el marco exterior y omitirse el detalle interior.\n"
+"\n"
+"Solución: despliegue su operación de corte → Volver a clasificar, active Relleno en Cortar si el dibujo interior tiene relleno pero no trazo, o arrastre las formas a la operación de corte.\n"
+"\n"
+"¿Poner en cola de todos modos?"
+
+#: meerk40t/gui/laserpanel.py:89
+msgid "Unassigned shapes"
+msgstr "Formas sin asignar"
+
+#: meerk40t/gui/laserpanel.py:461
+msgid "Percent change from normal, e.g. 70 or -30. Press Set to apply."
+msgstr ""
+"Cambio porcentual respecto a lo normal, p. ej. 70 o -30. Pulse Establecer "
+"para aplicarlo."
+
+#: meerk40t/gui/laserpanel.py:494
+msgid "Percent change from normal, e.g. 50 or -20. Press Set to apply."
+msgstr ""
+"Cambio porcentual respecto a lo normal, p. ej. 50 o -20. Pulse Establecer "
+"para aplicarlo."
+
+#: meerk40t/gui/laserpanel.py:499
+msgid "Job progress"
+msgstr "Progreso del trabajo"
+
+#: meerk40t/gui/laserpanel.py:458 meerk40t/gui/laserpanel.py:726
+msgid "Right = more power, left = less. Affects running jobs."
+msgstr ""
+"Derecha = más potencia, izquierda = menos. Afecta a los trabajos en "
+"ejecución."
+
+#: meerk40t/gui/laserpanel.py:491
+msgid "Right = faster, left = slower. Affects running jobs."
+msgstr ""
+"Derecha = más rápido, izquierda = más lento. Afecta a los trabajos en "
+"ejecución."
+
+#: meerk40t/gui/laserpanel.py:1362
+msgid "Export started in background — watch Console for progress."
+msgstr ""
+"Exportación iniciada en segundo plano: siga el progreso en la Consola."
+
+#: meerk40t/gui/laserpanel.py:454 meerk40t/gui/laserpanel.py:722
+msgid "Adjust laser power override in {step}% steps (center = 0%)."
+msgstr ""
+"Ajustar la corrección de potencia del láser en pasos del {step}% (centro = "
+"0%)."
+
+#: meerk40t/gui/laserpanel.py:487
+msgid "Adjust feed override in {step}% steps (center = 0%)."
+msgstr "Ajustar la corrección de avance en pasos del {step}% (centro = 0%)."
+
+#: meerk40t/gui/laserpanel.py:623
+msgid "{label}: {steps}/{total} · {remaining} left{buffer}"
+msgstr "{label}: {steps}/{total} · quedan {remaining}{buffer}"
+
+#: meerk40t/gui/laserpanel.py:631
+msgid "Steps {steps}/{total} · {remaining} left{buffer}"
+msgstr "Pasos {steps}/{total} · quedan {remaining}{buffer}"
+
+#: meerk40t/gui/laserpanel.py:638
+msgid " · Queue {pos}/{len}"
+msgstr " · Cola {pos}/{len}"
+
+#: meerk40t/gui/laserpanel.py:642
+msgid "Queued ({count} jobs)"
+msgstr "En cola ({count} trabajos)"
+
+#: meerk40t/gui/materialtest.py:389 meerk40t/gui/materialtest.py:1310
+msgid "Queue to Spooler"
+msgstr "Enviar a la cola"
+
+#: meerk40t/gui/materialtest.py:607
+msgid ""
+"Plan the test pattern and add it to the Job Spooler. Connect the laser "
+"first. Does not run the job — use Start in Job Spooler."
+msgstr ""
+"Planifica el patrón de prueba y lo añade a la Cola de trabajos. Conecte "
+"primero el láser. No ejecuta el trabajo: use Iniciar en la Cola de trabajos."
+
+#: meerk40t/gui/materialtest.py:1305
+msgid ""
+"The job is being prepared in the background.\n"
+"\n"
+"Wait a few seconds, then open Job Spooler and press Start there (or Laser tab → Arm → Start)."
+msgstr ""
+"El trabajo se está preparando en segundo plano.\n"
+"\n"
+"Espere unos segundos, abra la Cola de trabajos y pulse allí Iniciar (o pestaña Láser → Armar → Iniciar)."
+
+#: meerk40t/gui/navigationpanels.py:239
+msgid ""
+"Turning this off allows the laser to be jogged outside the bed size set under Device settings.\n"
+"\n"
+"On GRBL controllers this can send moves past $130/$131 max travel, trigger alarms, or stress stepper drivers — for example when jogging to a mechanical limit.\n"
+"\n"
+"Only disable if you are sure about the safe travel area. Keep bed size and $130/$131 correct on the board."
+msgstr ""
+"Si desactiva esta opción, el láser podrá moverse fuera del tamaño de cama definido en los ajustes del dispositivo.\n"
+"\n"
+"En controladores GRBL esto puede enviar movimientos más allá del recorrido máximo $130/$131, provocar alarmas o forzar los controladores de los motores paso a paso, por ejemplo al mover hasta un tope mecánico.\n"
+"\n"
+"Desactívela solo si está seguro de la zona de desplazamiento segura. Mantenga correctos el tamaño de la cama y $130/$131 en la placa."
+
+#: meerk40t/gui/navigationpanels.py:248
+msgid "Disable bed movement limit?"
+msgstr "¿Desactivar el límite de movimiento de la cama?"
+
+#: meerk40t/gui/plugin.py:269
+msgid "Ribbon: hover before description"
+msgstr "Cinta: tiempo de espera antes de la descripción"
+
+#: meerk40t/gui/plugin.py:271
+msgid ""
+"How long to hover over a ribbon toolbar button before its tooltip appears. "
+"The tooltip combines the short hint and any extended help text for that "
+"button. Other windows still use 'ToolTip delay' below."
+msgstr ""
+"Cuánto tiempo debe permanecer el cursor sobre un botón de la cinta antes de "
+"que aparezca su ayuda. La ayuda combina la sugerencia breve y el texto "
+"ampliado de ese botón, si existe. Las demás ventanas siguen usando 'Retraso "
+"de la Ayuda de Herramientas', más abajo."
+
+#: meerk40t/gui/plugin.py:285
+msgid "Long UI descriptions (ribbon + menus)"
+msgstr "Descripciones largas de la interfaz (cinta + menús)"
+
+#: meerk40t/gui/plugin.py:286
+msgid ""
+"When enabled, ribbon toolbar buttons use the ribbon hover delay and may show"
+" extended help in the tooltip. Tree and scene context menus use the same "
+"flag: menu entries show full help text in the status bar while you highlight"
+" them, and may use the function docstring if no help was defined. Also "
+"toggled from Panes → Help. When disabled, ribbon tooltips match the normal "
+"ToolTip delay and show only the short hint."
+msgstr ""
+"Si se activa, los botones de la cinta usan su propio tiempo de espera y "
+"pueden mostrar ayuda ampliada. Los menús contextuales del árbol y de la "
+"escena usan la misma opción: las entradas muestran el texto de ayuda "
+"completo en la barra de estado al resaltarlas, y pueden usar la "
+"documentación de la función si no se definió ayuda. También se cambia desde "
+"Paneles → Ayuda. Si se desactiva, las ayudas de la cinta usan el retraso "
+"normal y muestran solo la sugerencia breve."
+
+#: meerk40t/gui/plugin.py:502
+msgid "Display layer cache statistics"
+msgstr "Mostrar estadísticas de la caché de capas"
+
+#: meerk40t/gui/plugin.py:524
+msgid "Reset layer cache statistics"
+msgstr "Restablecer estadísticas de la caché de capas"
+
+#: meerk40t/gui/plugin.py:547
+msgid "Display element notification statistics"
+msgstr "Mostrar estadísticas de notificaciones de elementos"
+
+#: meerk40t/gui/plugin.py:577
+msgid "Reset element notification statistics"
+msgstr "Restablecer estadísticas de notificaciones de elementos"
+
+#: meerk40t/gui/plugin.py:541
+msgid "Cache statistics reset."
+msgstr "Estadísticas de la caché restablecidas."
+
+#: meerk40t/gui/plugin.py:602
+msgid "Notification statistics reset."
+msgstr "Estadísticas de notificaciones restablecidas."
+
+#: meerk40t/gui/plugin.py:511 meerk40t/gui/plugin.py:533
+msgid "Scene not available. GUI may not be running."
+msgstr ""
+"Escena no disponible. Puede que la interfaz gráfica no esté en ejecución."
+
+#: meerk40t/gui/plugin.py:515 meerk40t/gui/plugin.py:537
+msgid "Scene does not have cache statistics enabled."
+msgstr "La escena no tiene habilitadas las estadísticas de caché."
+
+#: meerk40t/gui/plugin.py:564 meerk40t/gui/plugin.py:594
+msgid "Elements service not available."
+msgstr "Servicio de elementos no disponible."
+
+#: meerk40t/gui/plugin.py:568 meerk40t/gui/plugin.py:598
+msgid "Elements service does not have notification tracking enabled."
+msgstr ""
+"El servicio de elementos no tiene habilitado el seguimiento de "
+"notificaciones."
+
+#: meerk40t/gui/simulation.py:1039
+msgid "Stop calculating"
+msgstr "Detener cálculo"
+
+#: meerk40t/gui/simulation.py:1041
+msgid ""
+"Stop building simulation preview paths. The plan stays loaded; Recalculate "
+"rebuilds caches. Cancellation applies between cuts."
+msgstr ""
+"Deja de generar los trazados de la vista previa de la simulación. El plan "
+"sigue cargado; Recalcular reconstruye las cachés. La cancelación se aplica "
+"entre cortes."
+
+#: meerk40t/gui/wxmeerk40t.py:938
+msgid "Invalidating caches..."
+msgstr "Invalidando cachés..."
+
+#: meerk40t/gui/wxmeerk40t.py:940
+msgid "Invalidating layers..."
+msgstr "Invalidando capas..."
+
+#: meerk40t/gui/wxmeerk40t.py:942
+msgid "Refreshing scene..."
+msgstr "Actualizando escena..."
+
+#: meerk40t/gui/wxmeerk40t.py:944
+msgid "Rebuilding tree..."
+msgstr "Reconstruyendo árbol..."
+
+#: meerk40t/gui/wxmmain.py:1616
+msgid "Show snap line"
+msgstr "Mostrar línea de ajuste"
+
+#: meerk40t/gui/wxmmain.py:1617
+msgid "Displays a preview line from the cursor to the snap point"
+msgstr ""
+"Muestra una línea de vista previa desde el cursor hasta el punto de ajuste"
+
+#: meerk40t/gui/wxmmain.py:3895
+msgid "Long UI descriptions (ribbon + context menus)"
+msgstr "Descripciones largas de la interfaz (cinta + menús contextuales)"
+
+#: meerk40t/gui/wxmmain.py:3896
+msgid ""
+"When checked: ribbon buttons use the long hover delay and extra text; tree "
+"and scene right-click menus put full descriptions in the status bar as you "
+"move through the menu (bottom of the window)."
+msgstr ""
+"Si se marca: los botones de la cinta usan el tiempo de espera largo y texto "
+"adicional; los menús contextuales del árbol y de la escena muestran la "
+"descripción completa en la barra de estado (parte inferior de la ventana) al"
+" recorrer el menú."
+
+#: meerk40t/gui/wxmmain.py:1070
+msgid "Run repeated jobs from CSV wordlist rows"
+msgstr "Ejecutar trabajos repetidos a partir de las filas de un CSV"
+
+#: meerk40t/gui/wxmmain.py:1076
+msgid "Camera Calibration"
+msgstr "Calibración de cámara"
+
+#: meerk40t/gui/wxmmain.py:1077
+msgid "Guide camera perspective and bed overlay"
+msgstr "Guía para la perspectiva de la cámara y la superposición de la cama"
+
+#: meerk40t/gui/wxmscene.py:1597
+msgid "Move laser head here"
+msgstr "Mover el cabezal láser aquí"
+
+#: meerk40t/gui/wxmscene.py:1598
+msgid "Move the laser head to the right-click position on the bed"
+msgstr ""
+"Mueve el cabezal láser a la posición de la cama donde hizo clic derecho"
+
+#: meerk40t/gui/wxmscene.py:1762
+msgid "Background image failed: {error}"
+msgstr "Error en la imagen de fondo: {error}"
+
+#: meerk40t/gui/wxmtree.py:166
+msgid "Material:"
+msgstr "Material:"
+
+#: meerk40t/gui/wxmtree.py:174
+msgid ""
+"Load a Material Manager preset into Operations (replaces current operation "
+"list)"
+msgstr ""
+"Carga un preajuste del Gestor de materiales en Operaciones (sustituye la "
+"lista de operaciones actual)"
+
+#: meerk40t/gui/wxmtree.py:222 meerk40t/gui/wxmtree.py:170
+msgid "— Load preset —"
+msgstr "— Cargar preajuste —"
+
+#: meerk40t/gui/wxmtree.py:204
+msgid "Generic Defaults"
+msgstr "Valores genéricos"
+
+#: meerk40t/gui/wxmtree.py:206
+msgid "Default for {dev}"
+msgstr "Predeterminado para {dev}"
+
+#: meerk40t/gui/propertypanels/operationpropertymain.py:610
+msgid ""
+"This operation is stored above 100% ({stored:.0f}%). The laser maximum is "
+"100% — the field is capped here. Lower it and press Enter, or regenerate the"
+" Parameter-Test grid with power max ≤ 100."
+msgstr ""
+"Esta operación está guardada por encima del 100% ({stored:.0f}%). El máximo "
+"del láser es 100%, por lo que el campo se limita aquí. Redúzcalo y pulse "
+"Intro, o vuelva a generar la cuadrícula de Prueba de parámetros con potencia"
+" máxima ≤ 100."
+
+#: meerk40t/rotary/rotary.py:448
+msgid "Enable rotary mode first."
+msgstr "Active primero el modo rotatorio."
+
+#: meerk40t/rotary/rotary.py:454
+msgid "Select artwork on the scene, then click Fit selection."
+msgstr "Seleccione el dibujo en la escena y haga clic en Ajustar selección."
+
+#: meerk40t/rotary/rotary.py:461
+msgid "Set outside diameter and usable length first."
+msgstr "Establezca primero el diámetro exterior y la longitud útil."
+
+#: meerk40t/rotary/rotary.py:470
+msgid "Could not get selection bounds."
+msgstr "No se pudieron obtener los límites de la selección."
+
+#: meerk40t/rotary/rotary.py:477
+msgid "Selection has no size."
+msgstr "La selección no tiene tamaño."
+
+#: meerk40t/rotary/rotary.py:178
+msgid ""
+"Enable when the Y motor drives a rotary chuck (flat-bed Y unplugged). Leave "
+"off for normal 400×285 mm cutting."
+msgstr ""
+"Actívelo cuando el motor Y mueva un mandril rotatorio (con el Y de la cama "
+"plana desconectado). Déjelo desactivado para el corte normal de 400×285 mm."
+
+#: meerk40t/rotary/rotary.py:189
+msgid "Outside diameter (mm)"
+msgstr "Diámetro exterior (mm)"
+
+#: meerk40t/rotary/rotary.py:190
+msgid "Cylinder OD for wrap math. Circumference = π × diameter."
+msgstr ""
+"Diámetro exterior del cilindro para calcular la envoltura. Circunferencia = "
+"π × diámetro."
+
+#: meerk40t/rotary/rotary.py:192 meerk40t/rotary/rotary.py:202
+#: meerk40t/rotary/rotary.py:215 meerk40t/rotary/rotary.py:228
+msgid "Object"
+msgstr "Objeto"
+
+#: meerk40t/rotary/rotary.py:199
+msgid "Usable length (mm)"
+msgstr "Longitud útil (mm)"
+
+#: meerk40t/rotary/rotary.py:200
+msgid "Engravable length along the cylinder axis (X on the machine)."
+msgstr "Longitud grabable a lo largo del eje del cilindro (X en la máquina)."
+
+#: meerk40t/rotary/rotary.py:209
+msgid "Auto Y wrap from diameter"
+msgstr "Envoltura Y automática según el diámetro"
+
+#: meerk40t/rotary/rotary.py:210
+msgid ""
+"When on, Fit selection and the hint use π × diameter as the wrap height. The"
+" scene stays normal mm — no preview distortion."
+msgstr ""
+"Si se activa, Ajustar selección y la sugerencia usan π × diámetro como "
+"altura de la envoltura. La escena sigue en mm normales, sin distorsión en la"
+" vista previa."
+
+#: meerk40t/rotary/rotary.py:222
+msgid "Auto X scale from length"
+msgstr "Escala X automática según la longitud"
+
+#: meerk40t/rotary/rotary.py:223
+msgid ""
+"When on, X-Scale = usable length ÷ bed width. Usually leave off and size "
+"artwork manually."
+msgstr ""
+"Si se activa, Escala X = longitud útil ÷ ancho de la cama. Normalmente "
+"conviene dejarlo desactivado y dimensionar el dibujo a mano."
+
+#: meerk40t/rotary/rotary.py:235
+msgid "Flat-bed Y $101"
+msgstr "$101 de Y en cama plana"
+
+#: meerk40t/rotary/rotary.py:236
+msgid ""
+"GRBL Y steps/mm for the gantry motor (Andre DLC32: 159.600). Used to restore"
+" $101 or for software compensation."
+msgstr ""
+"Pasos/mm de Y en GRBL para el motor del pórtico (Andre DLC32: 159.600). Se "
+"usa para restaurar $101 o para la compensación por software."
+
+#: meerk40t/rotary/rotary.py:241 meerk40t/rotary/rotary.py:254
+#: meerk40t/rotary/rotary.py:267 meerk40t/rotary/rotary.py:280
+#: meerk40t/rotary/rotary.py:290
+msgid "Y steps"
+msgstr "Pasos de Y"
+
+#: meerk40t/rotary/rotary.py:248
+msgid "Rotary Y steps/mm"
+msgstr "Pasos/mm de Y del rotatorio"
+
+#: meerk40t/rotary/rotary.py:249
+msgid ""
+"Steps/mm for the rotary motor on the Y driver. Calibrate with rotarycal "
+"after a test line, or use rotarysuggest."
+msgstr ""
+"Pasos/mm del motor rotatorio en el controlador Y. Calíbrelo con rotarycal "
+"tras una línea de prueba, o use rotarysuggest."
+
+#: meerk40t/rotary/rotary.py:261
+msgid "Software Y steps compensate"
+msgstr "Compensar pasos de Y por software"
+
+#: meerk40t/rotary/rotary.py:262
+msgid ""
+"Recommended: scale Y in the driver so GRBL can keep flat-bed $101. Disable "
+"if you write rotary $101 to the board instead."
+msgstr ""
+"Recomendado: escala Y en el controlador para que GRBL conserve el $101 de la"
+" cama plana. Desactívelo si prefiere escribir el $101 rotatorio en la placa."
+
+#: meerk40t/rotary/rotary.py:274
+msgid "Write $101 at job start"
+msgstr "Escribir $101 al iniciar el trabajo"
+
+#: meerk40t/rotary/rotary.py:275
+msgid ""
+"Optional: send $101=rotary value before the job and restore flat-bed $101 "
+"after. Turns off software compensation automatically."
+msgstr ""
+"Opcional: envía $101=valor rotatorio antes del trabajo y restaura después el"
+" $101 de la cama plana. Desactiva automáticamente la compensación por "
+"software."
+
+#: meerk40t/rotary/rotary.py:287
+msgid "Calibration test length (mm)"
+msgstr "Longitud de la prueba de calibración (mm)"
+
+#: meerk40t/rotary/rotary.py:288
+msgid "Length of the test line you burned before rotarycal."
+msgstr "Longitud de la línea de prueba que quemó antes de rotarycal."
+
+#: meerk40t/rotary/rotary.py:297
+msgid "X-Scale (manual)"
+msgstr "Escala X (manual)"
+
+#: meerk40t/rotary/rotary.py:298
+msgid "Manual X scale when Auto X scale is off."
+msgstr "Escala X manual cuando la escala X automática está desactivada."
+
+#: meerk40t/rotary/rotary.py:300 meerk40t/rotary/rotary.py:310
+msgid "Scale (manual)"
+msgstr "Escala (manual)"
+
+#: meerk40t/rotary/rotary.py:307
+msgid "Y-Scale (manual)"
+msgstr "Escala Y (manual)"
+
+#: meerk40t/rotary/rotary.py:308
+msgid "Manual Y scale when Auto Y wrap is off."
+msgstr "Escala Y manual cuando la envoltura Y automática está desactivada."
+
+#: meerk40t/rotary/rotary.py:317
+msgid "Ignore Home (G28)"
+msgstr "Ignorar Inicio (G28)"
+
+#: meerk40t/rotary/rotary.py:318
+msgid "Skip soft home while rotary is active. Use with Y motor on chuck."
+msgstr ""
+"Omite el inicio por software mientras el rotatorio está activo. Úselo con el"
+" motor Y en el mandril."
+
+#: meerk40t/rotary/rotary.py:322 meerk40t/rotary/rotary.py:334
+msgid "Homing"
+msgstr "Búsqueda de inicio"
+
+#: meerk40t/rotary/rotary.py:329
+msgid "Physical home: X only ($HX)"
+msgstr "Inicio físico: solo X ($HX)"
+
+#: meerk40t/rotary/rotary.py:330
+msgid ""
+"If you use physical homing while rotary is on, run $HX only — never $HY."
+msgstr ""
+"Si usa el inicio físico con el rotatorio activado, ejecute solo $HX, nunca "
+"$HY."
+
+#: meerk40t/rotary/rotary.py:352
+msgid "Mirror spin direction on the Y-Axis"
+msgstr "Invertir el sentido de giro en el eje Y"
+
+#: meerk40t/rotary/rotary.py:361
+msgid "Show rotary status"
+msgstr "Mostrar estado del rotatorio"
+
+#: meerk40t/rotary/rotary.py:387
+msgid "Measured length of calibration line (mm)"
+msgstr "Longitud medida de la línea de calibración (mm)"
+
+#: meerk40t/rotary/rotary.py:391
+msgid "Calibrate rotary Y steps/mm from a test burn"
+msgstr ""
+"Calibrar los pasos/mm de Y del rotatorio a partir de un quemado de prueba"
+
+#: meerk40t/rotary/rotary.py:408
+msgid "Object diameter mm"
+msgstr "Diámetro del objeto en mm"
+
+#: meerk40t/rotary/rotary.py:410
+msgid "Full steps per rev (usually 200)"
+msgstr "Pasos completos por vuelta (normalmente 200)"
+
+#: meerk40t/rotary/rotary.py:412
+msgid "Driver microsteps"
+msgstr "Micropasos del controlador"
+
+#: meerk40t/rotary/rotary.py:414
+msgid "Gear ratio motor:chuck (e.g. 1.0)"
+msgstr "Relación de transmisión motor:mandril (p. ej. 1.0)"
+
+#: meerk40t/rotary/rotary.py:418
+msgid "Suggest rotary Y steps/mm from motor and diameter"
+msgstr "Sugerir los pasos/mm de Y del rotatorio según el motor y el diámetro"
+
+#: meerk40t/rotary/rotary.py:434
+msgid "Scale emphasized elements to fit length × circumference"
+msgstr ""
+"Escalar los elementos resaltados para que quepan en longitud × "
+"circunferencia"
+
+#: meerk40t/rotary/rotary.py:518
+msgid "Fitted selection to {len:.1f} × {circ:.1f} mm (scale {s:.3f})"
+msgstr "Selección ajustada a {len:.1f} × {circ:.1f} mm (escala {s:.3f})"
+
+#: meerk40t/rotary/rotary.py:395
+msgid "Usage: rotarycal <measured_mm>"
+msgstr "Uso: rotarycal <mm_medidos>"
+
+#: meerk40t/rotary/rotary.py:482
+msgid ""
+"Selection bounds look wrong ({w:.1f} × {h:.1f} mm). Delete the text and add "
+"it again, or use Undo."
+msgstr ""
+"Los límites de la selección parecen incorrectos ({w:.1f} × {h:.1f} mm). "
+"Elimine el texto y añádalo de nuevo, o use Deshacer."
+
+#: meerk40t/rotary/rotary.py:490
+msgid ""
+"Selection is too small ({w:.2f} × {h:.2f} mm). Use Undo, delete the broken "
+"text, and add it again before Fit."
+msgstr ""
+"La selección es demasiado pequeña ({w:.2f} × {h:.2f} mm). Use Deshacer, "
+"elimine el texto dañado y añádalo de nuevo antes de ajustar."
+
+#: meerk40t/rotary/rotary.py:501
+msgid ""
+"Fit scale {s:.4f} is out of range — check selection size ({w:.1f} × {h:.1f} "
+"mm)."
+msgstr ""
+"La escala de ajuste {s:.4f} está fuera de rango: compruebe el tamaño de la "
+"selección ({w:.1f} × {h:.1f} mm)."
+
+#: meerk40t/rotary/rotary.py:529
+msgid "Rotary active: {flag}"
+msgstr "Rotatorio activo: {flag}"
+
+#: meerk40t/rotary/rotary.py:530
+msgid "Diameter: {d:.2f} mm  →  circumference: {c:.2f} mm"
+msgstr "Diámetro: {d:.2f} mm  →  circunferencia: {c:.2f} mm"
+
+#: meerk40t/rotary/rotary.py:532
+msgid "Length: {l:.2f} mm  |  Y steps: {ry:.3f}  |  flat $101: {fy:.3f}"
+msgstr ""
+"Longitud: {l:.2f} mm  |  Pasos de Y: {ry:.3f}  |  $101 plano: {fy:.3f}"
+
+#: meerk40t/rotary/rotary.py:539
+msgid "Effective scale X={sx:.4f} Y={sy:.4f}  |  Y GRBL factor={yf:.4f}"
+msgstr "Escala efectiva X={sx:.4f} Y={sy:.4f}  |  Factor Y de GRBL={yf:.4f}"
+
+#: meerk40t/rotary/rotary.py:403
+msgid ""
+"Rotary Y steps/mm updated to {value:.3f} (test {cmd:.1f} mm, measured "
+"{meas:.3f} mm)"
+msgstr ""
+"Pasos/mm de Y del rotatorio actualizados a {value:.3f} (prueba {cmd:.1f} mm,"
+" medido {meas:.3f} mm)"
+
+#: meerk40t/rotary/rotary.py:427
+msgid "Suggested rotary Y steps/mm: {value:.3f} (D={d:.1f} mm)"
+msgstr "Pasos/mm de Y sugeridos para el rotatorio: {value:.3f} (D={d:.1f} mm)"
+
+#: meerk40t/rotary/gui/rotarysettings.py:96
+msgid "Activate and configure rotary; fit selection to object size"
+msgstr ""
+"Activar y configurar el rotatorio; ajustar la selección al tamaño del objeto"
+
+#: meerk40t/rotary/gui/rotarysettings.py:28
+msgid ""
+"Select artwork on the scene, then fit it to the object length × wrap "
+"(circumference)."
+msgstr ""
+"Seleccione el dibujo en la escena y ajústelo a la longitud del objeto × "
+"envoltura (circunferencia)."
+
+#: meerk40t/rotary/gui/rotarysettings.py:33
+msgid "Fit selection to rotary"
+msgstr "Ajustar selección al rotatorio"
+
+#: meerk40t/rotary/gui/rotarysettings.py:35
+msgid ""
+"Uniformly scale the current selection to fit inside usable length (X) and π "
+"× diameter (Y wrap)."
+msgstr ""
+"Escala uniformemente la selección actual para que quepa en la longitud útil "
+"(X) y π × diámetro (envoltura Y)."
+
+#: meerk40t/rotary/gui/rotarysettings.py:61
+msgid "No rotary service on this device."
+msgstr "Este dispositivo no tiene servicio rotatorio."
+
+#: meerk40t/rotary/gui/rotarysettings.py:82
+msgid ""
+"Target zone: {length:.0f} mm (along object) × {circ:.0f} mm (one full wrap)."
+" Select art, then Fit."
+msgstr ""
+"Zona de destino: {length:.0f} mm (a lo largo del objeto) × {circ:.0f} mm "
+"(una vuelta completa). Seleccione el dibujo y pulse Ajustar."
+
+#: meerk40t/tools/livinghinges.py:189
+msgid "Apply to scene"
+msgstr "Aplicar a la escena"
+
+#: meerk40t/tools/livinghinges.py:460
+msgid "Add hinge cut paths to the main scene (assign to Cut, then burn)"
+msgstr ""
+"Añadir los trazados de corte de la bisagra a la escena principal (asígnelos "
+"a Cortar y ejecute)"
+
+#: meerk40t/tools/livinghinges.py:464
+msgid "Close this window"
+msgstr "Cerrar esta ventana"
