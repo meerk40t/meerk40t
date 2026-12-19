@@ -314,6 +314,7 @@ class MeerK40t(MWindow):
         width, height = wx.DisplaySize()
 
         super().__init__(int(width * 0.9), int(height * 0.9), *args, **kwds)
+        self.Bind(wx.EVT_SYS_COLOUR_CHANGED, self.on_system_colors_changed)
         theme = self.context.themes
         import meerk40t.gui.icons as icons
 
@@ -463,6 +464,8 @@ class MeerK40t(MWindow):
             self.RestoreWindowState(force_maximized=maxit, force_minimized=minit)
         else:
             self.CenterOnScreen()
+            if platform.system() == "Darwin":
+                self._fit_window_to_work_area()
             if maxit:
                 self.Maximize()
             elif minit:
@@ -550,13 +553,8 @@ class MeerK40t(MWindow):
         # Validate position and size to ensure the window is mostly visible on a screen
         def rect_mostly_in_screen(x, y, w, h, threshold=0.5):
             # Returns True if at least `threshold` fraction of the window area is on any screen
-            window_rect = wx.Rect(x, y, w, h)
-            for screen in (
-                [wx.Display(i).GetGeometry() for i in range(wx.Display.GetCount())]
-                if wx.Display.GetCount()
-                else []
-            ):
-                intersection = window_rect.Intersect(screen)
+            for screen in screens:
+                intersection = wx.Rect(x, y, w, h).Intersect(screen)
                 if intersection.IsEmpty():
                     continue
                 visible_area = intersection.GetWidth() * intersection.GetHeight()
@@ -585,11 +583,44 @@ class MeerK40t(MWindow):
             self.SetSize(wx.Size(size[0], size[1]))
         else:
             self.SetSize(default_size)
+        if platform.system() == "Darwin":
+            self._fit_window_to_work_area()
         # Restore state
         if maximized:
             self.Maximize()
         elif minimized:
             self.Iconize()
+
+    def _fit_window_to_work_area(self):
+        displays = [wx.Display(i) for i in range(wx.Display.GetCount())]
+        if not displays:
+            return
+        window = self.GetRect()
+
+        def overlap(display):
+            screen = display.GetGeometry()
+            width = max(
+                0, min(window.x + window.width, screen.x + screen.width)
+                - max(window.x, screen.x)
+            )
+            height = max(
+                0, min(window.y + window.height, screen.y + screen.height)
+                - max(window.y, screen.y)
+            )
+            return width * height
+
+        area = max(displays, key=overlap).GetClientArea()
+        width = min(window.width, area.width)
+        height = min(window.height, area.height)
+        x = max(area.x, min(window.x, area.x + area.width - width))
+        y = max(area.y, min(window.y, area.y + area.height - height))
+        fitted = wx.Rect(x, y, width, height)
+        if fitted != window:
+            self.SetSize(fitted)
+        if self.window_save:
+            position = self.GetPosition()
+            self.window_context.x = position.x
+            self.window_context.y = position.y
 
     def on_active(self, event=None):
         if event.GetActive():
@@ -1124,6 +1155,28 @@ class MeerK40t(MWindow):
     def destroy_statusbar_panels(self):
         self.main_statusbar.Clear()
         self.widgets_created = False
+
+    def on_system_colors_changed(self, event):
+        self.context.themes.check_system_theme()
+        event.Skip()
+
+    @signal_listener("theme")
+    def on_theme_changed(self, origin, *args):
+        art = self._mgr.GetArtProvider()
+        active_bg = self.context.themes.get("win_bg")
+        active_fg = self.context.themes.get("win_fg")
+        inactive_bg = self.context.themes.get("inactive_bg")
+        inactive_fg = self.context.themes.get("inactive_fg")
+        for metric, color in (
+            (aui.AUI_DOCKART_ACTIVE_CAPTION_COLOUR, active_bg),
+            (aui.AUI_DOCKART_ACTIVE_CAPTION_GRADIENT_COLOUR, active_bg),
+            (aui.AUI_DOCKART_ACTIVE_CAPTION_TEXT_COLOUR, active_fg),
+            (aui.AUI_DOCKART_INACTIVE_CAPTION_COLOUR, inactive_bg),
+            (aui.AUI_DOCKART_INACTIVE_CAPTION_GRADIENT_COLOUR, inactive_bg),
+            (aui.AUI_DOCKART_INACTIVE_CAPTION_TEXT_COLOUR, inactive_fg),
+        ):
+            art.SetColour(metric, color)
+        self._mgr.Update()
 
     @signal_listener("toggle_tooltips")
     def on_regmark_toooltips(self, origin, *args):
@@ -5764,10 +5817,10 @@ class MeerK40t(MWindow):
             sizer.Add(s2, 0, wx.EXPAND, 0)
 
             btnsizer = wx.StdDialogButtonSizer()
-            btn = wxButton(dlg, wx.ID_OK)
+            btn = wx.Button(dlg, wx.ID_OK)
             btn.SetDefault()
             btnsizer.AddButton(btn)
-            btn = wxButton(dlg, wx.ID_CANCEL)
+            btn = wx.Button(dlg, wx.ID_CANCEL)
             btnsizer.AddButton(btn)
             btnsizer.Realize()
             sizer.Add(btnsizer, 0, wx.EXPAND, 0)

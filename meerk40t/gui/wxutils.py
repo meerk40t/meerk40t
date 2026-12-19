@@ -7,7 +7,9 @@ import functools
 from typing import List
 
 import wx
+import wx.aui
 import wx.lib.mixins.listctrl as listmix
+from wx.lib.buttons import GenBitmapTextButton
 from wx.lib.scrolledpanel import ScrolledPanel as SP
 
 from meerk40t.core.units import ACCEPTED_ANGLE_UNITS, ACCEPTED_UNITS, Angle, Length
@@ -573,6 +575,8 @@ def create_menu(gui, node, elements):
 # GUI CONTROL OVERRIDES
 ##############
 def set_color_according_to_theme(control, background, foreground):
+    control._theme_background_key = background
+    control._theme_foreground_key = foreground
     win = control
     while win is not None:
         if hasattr(win, "context") and hasattr(win.context, "themes"):
@@ -580,12 +584,82 @@ def set_color_according_to_theme(control, background, foreground):
                 col = win.context.themes.get(background)
                 if col:
                     control.SetBackgroundColour(col)
+                    control._theme_last_background = col
             if foreground:
                 col = win.context.themes.get(foreground)
                 if col:
                     control.SetForegroundColour(col)
+                    control._theme_last_foreground = col
+            if background == "text_bg" and foreground == "text_fg":
+                update_defaults = getattr(control, "_set_theme_defaults", None)
+                if update_defaults is not None:
+                    update_defaults(
+                        win.context.themes.get(background),
+                        win.context.themes.get(foreground),
+                    )
             break
         win = win.GetParent()
+
+
+def apply_settings_surface_colors(window, themes):
+    background_key = getattr(window, "_theme_background_key", None)
+    window_colors = getattr(window, "_theme_window_colors", False)
+    surface_control = (
+        window_colors
+        or (isinstance(window, wx.StaticText) and background_key == "label_bg")
+        or (
+            isinstance(window, (wx.CheckBox, wx.RadioButton))
+            and background_key == "text_bg"
+        )
+        or (
+            isinstance(window, wx.RadioButton)
+            and background_key is None
+            and (
+                window.GetBackgroundColour().Alpha() == 0
+                or window.GetBackgroundColour().Get() == themes.get("win_bg").Get()
+            )
+        )
+        or (
+            isinstance(window, wx.StaticBox)
+            and (
+                window.GetBackgroundColour().Alpha() == 0
+                or window.GetBackgroundColour().Get() == themes.get("win_bg").Get()
+            )
+        )
+    )
+    if surface_control:
+        old_background = getattr(window, "_theme_last_background", None)
+        if (
+            old_background is None
+            or window.GetBackgroundColour().Get() == old_background.Get()
+        ):
+            color = themes.get("preferences_bg")
+            window.SetBackgroundColour(color)
+            window._theme_background_key = "preferences_bg"
+            window._theme_last_background = color
+            if window_colors:
+                window._theme_window_colors = False
+                window._theme_foreground_key = "win_fg"
+            elif isinstance(window, (wx.StaticBox, wx.RadioButton)):
+                foreground = themes.get("win_fg")
+                window.SetForegroundColour(foreground)
+                window._theme_foreground_key = "win_fg"
+                window._theme_last_foreground = foreground
+    for child in window.GetChildren():
+        apply_settings_surface_colors(child, themes)
+
+
+def update_settings_tab_colors(notebook, themes):
+    notebook._theme_settings_notebook = True
+    simple_tabs = platform.system() == "Darwin" and themes.dark
+    if simple_tabs != getattr(notebook, "_settings_simple_tabs", False):
+        art = wx.aui.AuiSimpleTabArt() if simple_tabs else wx.aui.AuiDefaultTabArt()
+        notebook.SetArtProvider(art)
+        notebook._settings_simple_tabs = simple_tabs
+    art = notebook.GetArtProvider()
+    art.SetColour(themes.get("preferences_bg"))
+    art.SetActiveColour(themes.get("highlight"))
+    notebook.Refresh()
 
 
 class TextCtrl(wx.TextCtrl):
@@ -683,6 +757,15 @@ class TextCtrl(wx.TextCtrl):
         if limited:
             self.SetMaxSize(dip_size(self, _MAX_WIDTH, -1))
         set_color_according_to_theme(self, "text_bg", "text_fg")
+
+    def _set_theme_defaults(self, background, foreground):
+        if background:
+            self._default_color_background = background
+            self._modify_color_background = background
+        if foreground:
+            self._default_color_foreground = foreground
+            self._modify_color_foreground = foreground
+            self._error_color_foreground = foreground
 
     def validate_widths(self):
         minpattern = "0000"
@@ -1196,7 +1279,12 @@ class wxBitmapButton(wx.BitmapButton):
         super().SetToolTip(self._tool_tip)
 
 
-class wxButton(wx.Button):
+_WX_BUTTON_BASE = (
+    GenBitmapTextButton if platform.system() == "Darwin" else wx.Button
+)
+
+
+class wxButton(_WX_BUTTON_BASE):
     """
     This class wraps around wx.Button and creates a series of mouse over tool tips to permit Linux tooltips that
     otherwise do not show.
@@ -1204,11 +1292,22 @@ class wxButton(wx.Button):
 
     def __init__(
         self,
-        *args,
-        **kwargs,
+        parent,
+        id=wx.ID_ANY,
+        label="",
+        pos=wx.DefaultPosition,
+        size=wx.DefaultSize,
+        style=0,
+        validator=wx.DefaultValidator,
+        name="button",
     ):
         self._tool_tip = None
-        super().__init__(*args, **kwargs)
+        if _WX_BUTTON_BASE is GenBitmapTextButton:
+            super().__init__(
+                parent, id, wx.NullBitmap, label, pos, size, style, validator, name
+            )
+        else:
+            super().__init__(parent, id, label, pos, size, style, validator, name)
         if platform.system() == "Linux":
 
             def on_mouse_over_check(ctrl):
@@ -1220,6 +1319,17 @@ class wxButton(wx.Button):
 
             self.Bind(wx.EVT_MOTION, on_mouse_over_check(super()))
         set_color_according_to_theme(self, "button_bg", "button_fg")
+
+    def SetBitmap(self, bitmap):
+        if _WX_BUTTON_BASE is GenBitmapTextButton:
+            self.SetBitmapLabel(bitmap)
+        else:
+            super().SetBitmap(bitmap)
+
+    def GetBitmap(self):
+        if _WX_BUTTON_BASE is GenBitmapTextButton:
+            return self.GetBitmapLabel()
+        return super().GetBitmap()
 
     def SetToolTip(self, tooltip):
         self._tool_tip = tooltip

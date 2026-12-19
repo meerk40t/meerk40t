@@ -1,3 +1,6 @@
+import time
+from concurrent.futures import CancelledError
+
 import wx
 
 from meerk40t.device.gui.defaultactions import DefaultActionPanel
@@ -7,8 +10,19 @@ from meerk40t.device.gui.warningpanel import WarningPanel
 from meerk40t.gui.choicepropertypanel import ChoicePropertyPanel
 from meerk40t.gui.icons import icons8_administrative_tools
 from meerk40t.gui.mwindow import MWindow
-from meerk40t.gui.wxutils import ScrolledPanel, StaticBoxSizer, TextCtrl, dip_size
+from meerk40t.gui.wxutils import (
+    ScrolledPanel,
+    StaticBoxSizer,
+    TextCtrl,
+    apply_settings_surface_colors,
+    dip_size,
+    set_color_according_to_theme,
+    update_settings_tab_colors,
+    wxButton,
+    wxStaticText,
+)
 from meerk40t.kernel import signal_listener
+from meerk40t.ruida.ruidatransport import TransportError, TransportTimeout
 
 _ = wx.GetTranslation
 
@@ -20,6 +34,9 @@ class ConfigurationUdp(wx.Panel):
         wx.Panel.__init__(self, *args, **kwds)
         self.context = context
         self.context.themes.set_window_colors(self)
+        self._test_session = None
+        self._test_future = None
+        self._test_timer = wx.Timer(self)
 
         sizer_13 = StaticBoxSizer(self, wx.ID_ANY, _("UDP Settings"), wx.HORIZONTAL)
 
@@ -31,11 +48,24 @@ class ConfigurationUdp(wx.Panel):
         self.text_address.SetToolTip(_("IP/hostname of the server computer"))
         h_sizer_y1.Add(self.text_address, 1, wx.EXPAND, 0)
 
-        self.SetSizer(sizer_13)
+        self.button_test = wxButton(self, wx.ID_ANY, _("Test Connection"))
+        self.button_test.SetToolTip(
+            _("Send a UDP enquiry using the active Ruida connection.")
+        )
+        self.label_test_result = wxStaticText(self, wx.ID_ANY, "")
+
+        sizer_main = wx.BoxSizer(wx.VERTICAL)
+        sizer_main.Add(sizer_13, 0, wx.EXPAND, 0)
+        sizer_main.Add(self.button_test, 0, wx.TOP, 5)
+        sizer_main.Add(self.label_test_result, 0, wx.EXPAND | wx.TOP, 5)
+        self.SetSizer(sizer_main)
 
         self.Layout()
 
         self.text_address.SetActionRoutine(self.on_text_address)
+        self.Bind(wx.EVT_BUTTON, self.on_test_connection, self.button_test)
+        self.Bind(wx.EVT_TIMER, self.on_test_timer, self._test_timer)
+        self.Bind(wx.EVT_WINDOW_DESTROY, self.on_destroy)
         # end wxGlade
         self.text_address.SetValue(self.context.address)
 
@@ -43,10 +73,113 @@ class ConfigurationUdp(wx.Panel):
         pass
 
     def pane_hide(self):
-        pass
+        self._cancel_test(report_stopped=True)
 
     def on_text_address(self):
         self.context.address = self.text_address.GetValue()
+
+    def _log_test_result(self, message, address):
+        if address:
+            output = _("Ruida UDP connection test for {address}: {message}").format(
+                address=address, message=message
+            )
+        else:
+            output = _("Ruida UDP connection test: {message}").format(message=message)
+        self.context.channel("console")(output)
+
+    def _show_test_result(self, message, address):
+        self.label_test_result.SetLabel(message)
+        self.label_test_result.Wrap(dip_size(self, 340, -1)[0])
+        self.Layout()
+        self.GetParent().Layout()
+        self.GetParent().FitInside()
+        self._log_test_result(message, address)
+
+    def _cancel_test(self, report_stopped=False):
+        self._test_timer.Stop()
+        if self._test_future is not None:
+            self._test_future.cancel()
+        if report_stopped and self._test_session is not None:
+            self._log_test_result(_("Test monitoring stopped."), self._test_address)
+        self._test_future = None
+        self._test_session = None
+        self.button_test.Enable(True)
+
+    def on_destroy(self, event):
+        if event.GetEventObject() is self:
+            self._cancel_test(report_stopped=True)
+        event.Skip()
+
+    def on_test_connection(self, event):
+        address = self.text_address.GetValue().strip()
+        if not address:
+            self._show_test_result(
+                _("Enter a controller address before testing."), address
+            )
+            return
+        self.context.address = address
+        session = self.context.active_session
+        if session is None or session.interface != "udp":
+            self._show_test_result(
+                _("No UDP session is active. Select Networked and try again."), address
+            )
+            return
+        self._test_session = session
+        self._test_address = address
+        self._test_deadline = time.monotonic() + 6
+        self.button_test.Enable(False)
+        self._show_test_result(_("Testing the UDP connection..."), address)
+        self._test_timer.Start(100)
+        self.on_test_timer(None)
+
+    def on_test_timer(self, event):
+        session = self._test_session
+        if session is None:
+            return
+        message = None
+        if self.context.active_session is not session:
+            message = _("The active connection changed; test again.")
+        elif self.text_address.GetValue().strip() != self._test_address:
+            message = _("The controller address changed; test again.")
+        elif session.transport is not None and (
+            session.transport.send_address != self._test_address
+        ):
+            message = _(
+                "The active connection uses a different address. "
+                "When the laser is idle, switch to USB and back to Networked, "
+                "then test again."
+            )
+        elif self._test_future is not None and self._test_future.done():
+            try:
+                self._test_future.result()
+            except TransportTimeout:
+                message = _("No UDP acknowledgment received. Check the connection.")
+            except (
+                CancelledError,
+                ConnectionError,
+                OSError,
+                TransportError,
+            ) as e:
+                message = _("UDP connection test failed: {error}").format(error=str(e))
+            else:
+                message = _(
+                    "UDP acknowledgment received. Device identity and job upload "
+                    "were not verified."
+                )
+        elif time.monotonic() >= self._test_deadline:
+            message = _(
+                "UDP connection test timed out. The controller may be unavailable "
+                "or the connection busy."
+            )
+        elif self._test_future is None and session.connected:
+            try:
+                self._test_future = session.queue_connection_test(self._test_address)
+            except (ConnectionError, TransportError) as e:
+                message = _("UDP connection test failed: {error}").format(error=str(e))
+        if message is not None:
+            self._cancel_test()
+            self._show_test_result(message, self._test_address)
+
 
 class ConfigurationUsb(wx.Panel):
     '''Allow direct entry of serial port.
@@ -112,6 +245,7 @@ class ConfigurationInterfacePanel(ScrolledPanel):
         sizer_interface.Add(sizer_interface_radio, 0, wx.EXPAND, 0)
 
         self.radio_usb = wx.RadioButton(self, wx.ID_ANY, _("USB"), style=wx.RB_GROUP)
+        set_color_according_to_theme(self.radio_usb, "preferences_bg", "win_fg")
         self.radio_usb.SetValue(1)
         self.radio_usb.SetToolTip(
             _(
@@ -121,6 +255,7 @@ class ConfigurationInterfacePanel(ScrolledPanel):
         sizer_interface_radio.Add(self.radio_usb, 1, wx.EXPAND, 0)
 
         self.radio_udp = wx.RadioButton(self, wx.ID_ANY, _("Networked"))
+        set_color_according_to_theme(self.radio_udp, "preferences_bg", "win_fg")
         self.radio_udp.SetToolTip(
             _(
                 "Select this to connect this instance of Meerk40t to another instance of Meerk40t running as a remote server."
@@ -178,6 +313,7 @@ class ConfigurationInterfacePanel(ScrolledPanel):
         self, event
     ):  # wxGlade: ConfigurationInterfacePanel.<event_handler>
         if self.radio_usb.GetValue():
+            self.panel_udp_config.pane_hide()
             self.panel_udp_config.Hide()
             self.panel_usb_config.Show()
             self.context.interface = "usb"
@@ -213,10 +349,7 @@ class RuidaConfiguration(MWindow):
             | wx.aui.AUI_NB_TAB_MOVE,
         )
         self.window_context.themes.set_window_colors(self.notebook_main)
-        bg_std = self.window_context.themes.get("win_bg")
-        bg_active = self.window_context.themes.get("highlight")
-        self.notebook_main.GetArtProvider().SetColour(bg_std)
-        self.notebook_main.GetArtProvider().SetActiveColour(bg_active)
+        update_settings_tab_colors(self.notebook_main, self.window_context.themes)
 
         self.sizer.Add(self.notebook_main, 1, wx.EXPAND, 0)
 
@@ -283,6 +416,7 @@ class RuidaConfiguration(MWindow):
         newpanel.Reparent(self.notebook_main)
         self.notebook_main.AddPage(newpanel, _("Display Options"))
 
+        apply_settings_surface_colors(self, self.window_context.themes)
         self.Layout()
         for panel in self.panels:
             self.add_module_delegate(panel)
@@ -290,6 +424,10 @@ class RuidaConfiguration(MWindow):
     def window_close(self):
         for panel in self.panels:
             panel.pane_hide()
+
+    @signal_listener("theme")
+    def on_theme_changed(self, origin, *args):
+        update_settings_tab_colors(self.notebook_main, self.window_context.themes)
 
     def window_open(self):
         for panel in self.panels:

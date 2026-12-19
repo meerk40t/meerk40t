@@ -620,6 +620,31 @@ class wxMeerK40t(wx.App, Module):
                          _("Error"), wx.OK | wx.ICON_ERROR)
 
     def on_app_close(self, event=None):
+        if getattr(self, "_close_requested", False):
+            return
+        try:
+            top_window = self.GetTopWindow()
+        except AttributeError:
+            top_window = None
+        if top_window is None or getattr(top_window, "state", None) == 5:
+            return
+        if event is not None:
+            try:
+                event_window = event.GetEventObject()
+            except AttributeError:
+                event_window = None
+            if isinstance(event_window, wx.TopLevelWindow) and event_window is not top_window:
+                return
+        self._close_requested = True
+        wx.CallAfter(self._finish_app_close)
+
+    def _finish_app_close(self):
+        try:
+            top_window = self.GetTopWindow()
+        except AttributeError:
+            return
+        if top_window is None or getattr(top_window, "state", None) == 5:
+            return
         try:
             if self.context is not None:
                 self.context("quit\n")
@@ -672,6 +697,9 @@ class wxMeerK40t(wx.App, Module):
     def OnActivate(self, event):
         # if this is an activate event, rather than something else, like iconize.
         if event.GetActive():
+            themes = getattr(self.context, "themes", None)
+            if themes is not None:
+                themes.check_system_theme()
             self.BringWindowToFront()
         event.Skip()
 
@@ -1511,12 +1539,12 @@ def handleGUIException(exc_type, exc_value, exc_traceback):
         info.SetValue(body)
         sizer.Add(info, 5, wx.EXPAND, 0)
         btnsizer = wx.StdDialogButtonSizer()
-        btn_yes = wxButton(dlg, wx.ID_YES)
+        btn_yes = wx.Button(dlg, wx.ID_YES)
         btn_yes.SetDefault()
         btnsizer.AddButton(btn_yes)
-        btn_no = wxButton(dlg, wx.ID_NO)
+        btn_no = wx.Button(dlg, wx.ID_NO)
         btnsizer.AddButton(btn_no)
-        btn_cancel = wxButton(dlg, wx.ID_CANCEL, _("Quit"))
+        btn_cancel = wx.Button(dlg, wx.ID_CANCEL, _("Quit"))
         btnsizer.AddButton(btn_cancel)
         btnsizer.Realize()
         sizer.Add(btnsizer, 0, wx.EXPAND, 0)

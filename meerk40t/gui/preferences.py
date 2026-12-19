@@ -14,7 +14,9 @@ from .wxmribbon import RibbonEditor
 from .wxutils import (
     StaticBoxSizer,
     TextCtrl,
+    apply_settings_surface_colors as _apply_preferences_surface_colors,
     dip_size,
+    update_settings_tab_colors as _update_preferences_tab_colors,
     wxButton,
     wxComboBox,
     wxRadioBox,
@@ -608,13 +610,8 @@ class Preferences(MWindow):
             | wx.aui.AUI_NB_TAB_SPLIT
             | wx.aui.AUI_NB_TAB_MOVE,
         )
-        # ARGGH, the color setting via the ArtProvider does only work
-        # if you set the tabs to the bottom! wx.aui.AUI_NB_BOTTOM
         self.window_context.themes.set_window_colors(self.notebook_main)
-        bg_std = self.window_context.themes.get("win_bg")
-        bg_active = self.window_context.themes.get("highlight")
-        self.notebook_main.GetArtProvider().SetColour(bg_std)
-        self.notebook_main.GetArtProvider().SetActiveColour(bg_active)
+        _update_preferences_tab_colors(self.notebook_main, self.window_context.themes)
 
         self.sizer.Add(self.notebook_main, 1, wx.EXPAND, 0)
 
@@ -839,6 +836,7 @@ class Preferences(MWindow):
             self.notebook_main.AddPage(panel_space, _("Coordinate Space"))
             self.panels.append(panel_space)
             self.panel_ids.append("space")
+        _apply_preferences_surface_colors(self, self.window_context.themes)
         self.Layout()
         self.restore_aspect(honor_initial_values=True)
 
@@ -846,6 +844,10 @@ class Preferences(MWindow):
         _icon.CopyFromBitmap(icons8_administrative_tools.GetBitmap())
         self.SetIcon(_icon)
         self.SetTitle(_("Preferences"))
+
+    @signal_listener("theme")
+    def on_theme_changed(self, origin, *args):
+        _update_preferences_tab_colors(self.notebook_main, self.window_context.themes)
 
     @signal_listener("preferences")
     def on_pref_signal(self, origin, *args):

@@ -4,7 +4,10 @@ Ruida Driver
 The Driver has a set of different commands which are sent and utilizes those which can be performed by this driver.
 """
 import time
+from copy import copy
+from types import SimpleNamespace
 
+from meerk40t.core.cutcode.cutcode import CutCode
 from meerk40t.core.cutcode.cubiccut import CubicCut
 from meerk40t.core.cutcode.dwellcut import DwellCut
 from meerk40t.core.cutcode.gotocut import GotoCut
@@ -26,26 +29,100 @@ from meerk40t.ruida.rdjob import (
     MACHINE_STATUS_MOVING,
     MACHINE_STATUS_PART_END,
     MACHINE_STATUS_TO_LABEL_LUT,
+    RDJob,
 )
 
 
+class _OfflineController:
+    def __init__(self):
+        self.job = RDJob()
+        self.show_cursor = False
+
+    def start_record(self):
+        self.job.clear()
+
+    def stop_record(self):
+        pass
+
+    def write(self, data):
+        raise RuntimeError("Live commands are not available during offline encoding")
+
+
+def build_upload_job(plan, *, magic, interpolate):
+    """Encode cutcode offline, without opening a device or executing a plan."""
+    if isinstance(plan, CutCode):
+        plan = (plan,)
+    elif not isinstance(plan, (list, tuple)):
+        raise TypeError("Upload encoding requires a sequence of CutCode objects")
+
+    cuts = []
+    for item in plan:
+        if not isinstance(item, CutCode):
+            raise TypeError(f"Unsupported upload plan item: {type(item).__name__}")
+        cuts.extend(item.flat())
+    if not cuts:
+        raise ValueError("Cannot encode an empty CutCode")
+    supported = (LineCut, QuadCut, CubicCut, RasterCut, PlotCut)
+    for cut in cuts:
+        if type(cut) not in supported:
+            raise ValueError(f"Unsupported upload operation: {type(cut).__name__}")
+
+    settings_copies = {}
+    copies = []
+    for cut in cuts:
+        cloned = copy(cut)
+        settings_id = id(cut.settings)
+        if settings_id not in settings_copies:
+            settings_copies[settings_id] = dict(cut.settings)
+            settings_copies[settings_id].pop("part", None)
+        cloned.settings = settings_copies[settings_id]
+        if isinstance(cut, RasterCut):
+            cloned.image = cut.image.copy()
+            cloned.plot = copy(cut.plot)
+            cloned.plot.data = cloned.image.load()
+            cloned.plot.special = dict(cut.plot.special)
+            cloned.plot.reset()
+            cloned.plot._locked = False
+            cloned.plot.debug_level = 0
+        copies.append(cloned)
+
+    service = SimpleNamespace(
+        magic=magic,
+        interpolate=interpolate,
+        current=(0, 0),
+        setting=lambda *args: False,
+    )
+    controller = _OfflineController()
+    driver = RuidaDriver(service, _controller=controller)
+    for cut in copies:
+        driver.plot(cut)
+    driver.plot_start()
+    return controller.job.get_contents()
+
+
 class RuidaDriver(Parameters):
-    def __init__(self, service, **kwargs):
+    def __init__(self, service, *, _controller=None, **kwargs):
         super().__init__(**kwargs)
         self.service = service
-        self.events = service.channel(f"{service.safe_label}/events")
         self.native_x = 0
         self.native_y = 0
 
         self.name = str(self.service)
 
-        name = self.service.safe_label
-        send = service.channel(f"{name}/send")
-        self.controller = RuidaController(self.service, send)
+        if _controller is None:
+            name = self.service.safe_label
+            self.events = service.channel(f"{name}/events")
+            send = service.channel(f"{name}/send")
+            self.controller = RuidaController(self.service, send)
+        else:
+            self.events = lambda *args: None
+            self.controller = _controller
         self.controller.job.set_magic(service.magic)
-
-        self.recv = service.channel(f"{name}/recv", pure=True)
-        self.recv.watch(self.controller.recv)
+        if _controller is None:
+            self.recv = service.channel(f"{name}/recv", pure=True)
+            self.recv.watch(self.controller.recv)
+        else:
+            self.recv = None
 
         self.on_value = 0
         self.power_dirty = True

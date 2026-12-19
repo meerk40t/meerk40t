@@ -6,7 +6,7 @@ GUI panel for configuring ESP3D upload settings for network-connected GRBL devic
 import wx
 
 from meerk40t.gui.choicepropertypanel import ChoicePropertyPanel
-from meerk40t.gui.wxutils import ScrolledPanel, StaticBoxSizer
+from meerk40t.gui.wxutils import ScrolledPanel, StaticBoxSizer, TextCtrl, wxButton
 
 _ = wx.GetTranslation
 
@@ -38,13 +38,13 @@ class ESP3DConfigPanel(ScrolledPanel):
         sizer_buttons = wx.BoxSizer(wx.HORIZONTAL)
         sizer_main.Add(sizer_buttons, 0, wx.EXPAND | wx.ALL, 5)
 
-        self.btn_test_connection = wx.Button(self, wx.ID_ANY, _("Test Connection"))
+        self.btn_test_connection = wxButton(self, wx.ID_ANY, _("Test Connection"))
         self.btn_test_connection.SetToolTip(
             _("Test connection to ESP3D device and display SD card information")
         )
         sizer_buttons.Add(self.btn_test_connection, 0, wx.ALL, 5)
 
-        self.btn_list_files = wx.Button(self, wx.ID_ANY, _("List Files"))
+        self.btn_list_files = wxButton(self, wx.ID_ANY, _("List Files"))
         self.btn_list_files.SetToolTip(
             _("List files on ESP3D SD card")
         )
@@ -54,7 +54,7 @@ class ESP3DConfigPanel(ScrolledPanel):
         sizer_status = StaticBoxSizer(self, wx.ID_ANY, _("Status"), wx.VERTICAL)
         sizer_main.Add(sizer_status, 0, wx.EXPAND | wx.ALL, 5)
 
-        self.text_status = wx.TextCtrl(
+        self.text_status = TextCtrl(
             self,
             wx.ID_ANY,
             "",
