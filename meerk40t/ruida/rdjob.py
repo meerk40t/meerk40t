@@ -1,11 +1,13 @@
 import threading
 import time
+from itertools import chain
 
 from meerk40t.core.cutcode.plotcut import PlotCut
 from meerk40t.core.units import UNITS_PER_uM
 from meerk40t.svgelements import Color
 from meerk40t.core.cutcode.linecut import LineCut
 from meerk40t.core.cutcode.rastercut import RasterCut
+from meerk40t.core.cutcode.waitcut import WaitCut
 
 from .exceptions import RuidaCommandError
 
@@ -174,6 +176,7 @@ SET_FILE_SUM = b"\xE5\x05"
 SET_ABSOLUTE = b"\xE6\x01"
 BLOCK_END = b"\xE7\x00"
 SET_FILENAME = b"\xE7\x01"  # filename (null terminated).
+BEGIN_FILE_TRANSFER = b"\xE8\x02"
 PROCESS_TOP_LEFT = b"\xE7\x03"  # abscoord(5), abscoord(5)
 PROCESS_REPEAT = b"\xE7\x04"  # v0(2), v1(2), v2(2), v3(2), v4(2), v5(2), v6(2)
 ARRAY_DIRECTION = b"\xE7\x05"  # direction(1)
@@ -496,6 +499,43 @@ def encode_bytes(data, magic=0x88):
     for b in data:
         array.append(lut_swizzle[b])
     return bytes(array)
+
+
+def named_upload_preamble(filename):
+    """Build unswizzled transfer and filename commands without sending them."""
+    if not isinstance(filename, str):
+        raise TypeError("Filename must be a string")
+    try:
+        encoded = filename.encode("ascii")
+    except UnicodeEncodeError as e:
+        raise ValueError("Filename must contain only printable ASCII") from e
+    if not 1 <= len(encoded) <= 9 or any(c < 32 or c > 126 for c in encoded):
+        raise ValueError("Filename must contain 1 to 9 printable ASCII characters")
+    return BEGIN_FILE_TRANSFER, SET_FILENAME + encoded + b"\x00"
+
+
+def named_upload_chunks(filename, job_data):
+    """Prepare unswizzled chunks offline; this does not send or start a job."""
+    preamble = named_upload_preamble(filename)
+    if not isinstance(job_data, bytes):
+        raise TypeError("Job data must be bytes")
+    if not job_data or not job_data.endswith(END_OF_FILE):
+        raise ValueError("Job data must end with the Ruida end-of-file command")
+    max_packet_size = 1022
+    if any(len(command) > max_packet_size for command in parse_commands(job_data)):
+        raise ValueError("Ruida command exceeds the upload packet size")
+
+    def job_packets():
+        packet = bytearray()
+        for command in parse_commands(job_data):
+            if len(packet) + len(command) > max_packet_size:
+                yield bytes(packet)
+                packet.clear()
+            packet.extend(command)
+        if packet:
+            yield bytes(packet)
+
+    return chain((b"".join(preamble),), job_packets())
 
 
 def magic_keys():
@@ -1372,6 +1412,8 @@ class RDJob:
         min_x = float("inf")
         min_y = float("inf")
         for item in layer:
+            if isinstance(item, WaitCut):
+                continue
             if isinstance(item, RasterCut):
                 nx = item.offset_x
                 mx = nx + item.image.width * 100
@@ -1396,6 +1438,8 @@ class RDJob:
             if ny < min_y:
                 min_y = ny
 
+        if min_x == float("inf") and all(isinstance(item, WaitCut) for item in layer):
+            return 0, 0, 0, 0
         return min_x, min_y, max_x, max_y
 
     def write_header(self, data):

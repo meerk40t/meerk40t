@@ -11,6 +11,35 @@ correctly, Flip X must be enabled in the Ruida Configuration window.
 
 **NOTE:** Raster layers must be configured with an overscan of 0.
 
+**Experimental upload may start the job.** The networked **Plan** tab uploads
+prepared plans or `.rd` files. Disable emission and motion using approved
+safeguards, clear the area, ensure the controller is idle, and choose an unused
+1–9 character printable ASCII filename. Collisions may overwrite files. Check
+the controller afterward: ACKs do not prove storage or non-execution.
+
+One supervised LightBurn transfer appeared on an idle KT332N. Generated jobs,
+application sessions, other controllers and collisions remain unverified.
+The normal emulator spools upload commands: never test it with a real laser.
+Its `simulate_upload_only=True` mode stores files in memory, rejects other
+traffic and simulates collisions without sending device commands.
+
+**Export** saves cutcode plans offline; home and other unsupported items are
+rejected. Waits and laser-on dwells are encoded but unverified on hardware.
+
+UDP uploads require idle status and serialize traffic. Unexpected sources are
+ignored until timeout; failure stops the session. The preamble and packets up
+to 1,022 bytes match one LightBurn transfer. UDP replies are unsequenced and
+unauthenticated. Fresh idle status cannot guarantee storage or non-execution.
+
+After failure, the partial transfer state is unknown. Use approved safeguards,
+inspect the controller, clear the queue, then run `ruida_recover` in the
+Console. Recovery refuses queued jobs; spooling waits for fresh idle.
+
+**Networked** > **Test Connection** sends an enquiry, not an upload or start.
+Busy or unknown status prevents testing; pending data makes it inconclusive
+and timeout may mean busy. Results appear in the Console. After changing the
+address, wait until idle and switch USB then Networked to reconnect.
+
 ## Untested
 Using `ruidacontrol` for example will make a socket connection to make the localhost appear as a ruida laser cutter. Any
 commands sent to it will be spooled and the resulting laser code will be sent to the locally configured active laser

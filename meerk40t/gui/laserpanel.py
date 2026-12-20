@@ -1,5 +1,6 @@
 import platform
 import time
+from concurrent.futures import CancelledError
 from math import isinf
 
 import wx
@@ -1176,6 +1177,9 @@ class JobPanel(wx.Panel):
         self.btn_update.SetToolTip(_("Update selected plan"))
         self.btn_export = wx.Button(self, wx.ID_ANY, _("Export"))
         self.btn_export.SetToolTip(_("Export selected plan"))
+        self.btn_upload = wx.Button(self, wx.ID_ANY, _("Upload"))
+        self.btn_upload.SetToolTip(_("Experimental upload to the controller"))
+        self._upload_in_progress = False
         self.btn_spool = wx.Button(self, wx.ID_ANY, _("Spool"))
         self.btn_spool.SetToolTip(_("Spool selected plan"))
         self.context.setting(bool, "laserpane_hold", False)
@@ -1194,6 +1198,7 @@ class JobPanel(wx.Panel):
         hsizer_buttons.Add(self.btn_spool, 0, wx.EXPAND, 0)
         hsizer_controls = wx.BoxSizer(wx.HORIZONTAL)
         hsizer_controls.Add(self.checkbox_hold, 1, wx.ALIGN_CENTER_VERTICAL, 0)
+        hsizer_controls.Add(self.btn_upload, 0, wx.EXPAND, 0)
         sizer_main.Add(hsizer_buttons, 0, wx.EXPAND, 0)
         sizer_main.Add(hsizer_controls, 0, wx.EXPAND, 0)
         self.SetSizer(sizer_main)
@@ -1204,6 +1209,7 @@ class JobPanel(wx.Panel):
         # self.btn_clear.Bind(wx.EVT_BUTTON, self.on_clear_plan)
         self.btn_update.Bind(wx.EVT_BUTTON, self.on_update_plan)
         self.btn_export.Bind(wx.EVT_BUTTON, self.on_export_plan)
+        self.btn_upload.Bind(wx.EVT_BUTTON, self.on_upload)
         self.btn_spool.Bind(wx.EVT_BUTTON, self.on_spool_plan)
         self.checkbox_hold.Bind(wx.EVT_CHECKBOX, self.on_hold)
         self.on_selection(None)
@@ -1256,11 +1262,38 @@ class JobPanel(wx.Panel):
             except KeyError:
                 can_update = False
         can_export = has_content and hasattr(self.context.device, "extension")
+        device = self.context.device
+        can_upload = callable(getattr(device, "upload_plan", None)) and callable(
+            getattr(device, "upload_file", None)
+        )
+        if self.btn_upload.IsShown() != can_upload:
+            self.btn_upload.Show(can_upload)
+            self.Layout()
+        self.btn_upload.Enable(can_upload and not self._upload_in_progress)
         self.btn_update.Enable(can_update)
         self.btn_export.Enable(can_export)
-        self.btn_spool.Enable(has_content)
+        self.btn_spool.Enable(has_content and not self._upload_blocks_spooling(device))
+
+    def _upload_blocks_spooling(self, device):
+        if self._upload_in_progress:
+            return True
+        session = getattr(device, "active_session", None)
+        if session is not None:
+            return getattr(session, "upload_blocks_spooling", False)
+        controller = getattr(getattr(device, "driver", None), "controller", None)
+        return getattr(controller, "_upload_waiting_for_idle", False)
 
     def on_spool_plan(self, event):
+        if self._upload_blocks_spooling(self.context.device):
+            wx.MessageBox(
+                _(
+                    "Wait for the upload to finish and the controller to report idle. "
+                    "If upload failed, check the Console for recovery instructions."
+                ),
+                _("Spool Plan"),
+                wx.OK | wx.ICON_WARNING,
+            )
+            return
         if self.list_plan.GetFirstSelected() == -1:
             return
         plan_name = self.list_plan.GetItemText(self.list_plan.GetFirstSelected(), 1)
@@ -1363,6 +1396,175 @@ class JobPanel(wx.Panel):
             if self.context.setting(bool, "autoshow_task_window", True):
                 self.context("window open ThreadInfo\n")
 
+    def on_upload(self, event):
+        from meerk40t.ruida.rdjob import named_upload_preamble
+        from meerk40t.ruida.ruidatransport import TransportError, TransportTimeout
+
+        device = self.context.device
+        session = getattr(device, "active_session", None)
+        if (
+            self._upload_in_progress
+            or not callable(getattr(device, "upload_plan", None))
+            or not callable(getattr(device, "upload_file", None))
+        ):
+            return
+        if (
+            getattr(device, "interface", None) != "udp"
+            or session is None
+            or session.interface != "udp"
+            or not session.connected
+        ):
+            wx.MessageBox(
+                _("Connect the Ruida device using Networked before uploading."),
+                _("Experimental Upload"),
+                wx.OK | wx.ICON_WARNING,
+            )
+            return
+        choices = [_("Selected plan"), _("Existing RD file")]
+        with wx.SingleChoiceDialog(
+            self, _("Choose what to upload"), _("Experimental Upload"), choices
+        ) as dialog:
+            if dialog.ShowModal() != wx.ID_OK:
+                return
+            source = dialog.GetSelection()
+
+        plan = None
+        pathname = None
+        if source == 0:
+            selected = self.list_plan.GetFirstSelected()
+            if selected == -1:
+                wx.MessageBox(
+                    _("Select a prepared plan first."),
+                    _("Experimental Upload"),
+                    wx.OK | wx.ICON_WARNING,
+                )
+                return
+            plan_name = self.list_plan.GetItemText(selected, 1)
+            states, _description = self.context.planner.get_plan_stage(plan_name)
+            if states is None or STAGE_PLAN_BLOB not in states:
+                wx.MessageBox(
+                    _("Update the selected plan before uploading."),
+                    _("Experimental Upload"),
+                    wx.OK | wx.ICON_WARNING,
+                )
+                return
+            plan = tuple(self.context.planner._plan[plan_name].plan)
+        elif source == 1:
+            with wx.FileDialog(
+                self,
+                _("Choose an RD file"),
+                wildcard=_("Ruida files (*.rd)|*.rd"),
+                style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST,
+            ) as dialog:
+                if dialog.ShowModal() != wx.ID_OK:
+                    return
+                pathname = dialog.GetPath()
+        else:
+            return
+
+        with wx.TextEntryDialog(
+            self,
+            _("Enter an unused controller filename (1–9 printable ASCII characters)."),
+            _("Experimental Upload"),
+        ) as dialog:
+            if dialog.ShowModal() != wx.ID_OK:
+                return
+            filename = dialog.GetValue()
+        try:
+            named_upload_preamble(filename)
+        except (TypeError, ValueError) as error:
+            wx.MessageBox(
+                _("Invalid controller filename: {error}").format(error=str(error)),
+                _("Experimental Upload"),
+                wx.OK | wx.ICON_WARNING,
+            )
+            return
+
+        if wx.MessageBox(
+            _(
+                "Upload behavior is experimental. The controller might start the job, "
+                "and an existing file might be overwritten.\n\n"
+                "Controller: {address}\nFilename: {filename}\n\n"
+                "Confirm laser emission and motion are disabled using "
+                "manufacturer-approved safeguards, the area is clear, the "
+                "controller is idle, and the filename is unused before continuing."
+            ).format(address=device.address, filename=filename),
+            _("Confirm Experimental Upload"),
+            wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING,
+        ) != wx.YES:
+            return
+
+        self._upload_in_progress = True
+        self.on_selection(None)
+        channel = self.context.kernel.channel("console")
+        channel(_("Preparing experimental Ruida upload."))
+
+        def upload():
+            success = False
+            message = _("Upload failed unexpectedly; see the Console.")
+            try:
+                if (
+                    self.context.device is not device
+                    or device.active_session is not session
+                ):
+                    raise TransportError(_("The active device or session changed"))
+                if plan is not None:
+                    future = device.upload_plan(filename, plan)
+                else:
+                    future = device.upload_file(filename, pathname)
+                channel(_("Upload queued; waiting for acknowledgments."))
+                future.result()
+            except (
+                CancelledError,
+                ConnectionError,
+                OSError,
+                TransportError,
+                TransportTimeout,
+                TypeError,
+                ValueError,
+            ) as error:
+                message = _(
+                    "Upload stopped: {error}. If transfer began, controller "
+                    "state is unknown."
+                ).format(error=str(error))
+            else:
+                success = True
+                message = _(
+                    "Upload packets acknowledged. Check the controller: file "
+                    "storage and whether the job started were not verified."
+                )
+            finally:
+                channel(message)
+                wx.CallAfter(self._upload_finished, success, message)
+
+        try:
+            self.context.threaded(upload, thread_name="Ruida-upload")
+        except (OSError, RuntimeError) as error:
+            message = _("Could not start upload: {error}").format(error=str(error))
+            channel(message)
+            self._upload_finished(False, message)
+
+    def _upload_finished(self, success, message):
+        if not self:
+            return
+        self._upload_in_progress = False
+        self.on_selection(None)
+        wx.MessageBox(
+            message,
+            _("Experimental Upload"),
+            wx.OK | (wx.ICON_INFORMATION if success else wx.ICON_WARNING),
+        )
+
+    @signal_listener("activate;device")
+    @dispatch_to_main_thread
+    def on_upload_device_changed(self, origin, *message):
+        self.on_selection(None)
+
+    @signal_listener("pipe;usb_status")
+    @dispatch_to_main_thread
+    def on_upload_status_changed(self, origin, *message):
+        self.on_selection(None)
+
     def on_hold(self, event):
         self.context.laserpane_hold = self.checkbox_hold.GetValue()
 
@@ -1396,6 +1598,7 @@ class JobPanel(wx.Panel):
         self.shown = True
         self.list_plan.load_column_widths()
         self.refresh_plan_list()
+        self.on_selection(None)
 
     def pane_hide(self):
         self.shown = False

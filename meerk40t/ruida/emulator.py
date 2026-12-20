@@ -13,12 +13,18 @@ from meerk40t.kernel import get_safe_path
 from ..core.units import UNITS_PER_uM
 from .exceptions import RuidaCommandError
 from .rdjob import (
+    ACK,
+    BEGIN_FILE_TRANSFER,
+    END_OF_FILE,
+    NAK,
     RDJob,
+    SET_FILENAME,
     abscoord,
     decode14,
     decodeu35,
     encode32,
     magic_keys,
+    named_upload_preamble,
     parse_commands,
     parse_filenumber,
     parse_mem,
@@ -27,9 +33,15 @@ from .rdjob import (
 
 
 class RuidaEmulator:
-    def __init__(self, device, units_to_device_matrix):
+    def __init__(self, device, units_to_device_matrix, *, simulate_upload_only=False):
         self.device = device
         self.units_to_device_matrix = units_to_device_matrix
+        self.simulate_upload_only = simulate_upload_only
+        self.stored_files = {}
+        self._upload_state = None
+        self._upload_pending = bytearray()
+        self._upload_body = bytearray()
+        self._upload_filename = None
 
         self.saving = False
 
@@ -116,10 +128,7 @@ class RuidaEmulator:
             magic = self._magic_keys.get(data)
             if magic is not None:
                 self._set_magic(magic)
-        if checksum_check == checksum_sum:
-            response = b"\xCC"
-            self.msg_reply(response, desc="Checksum match")
-        else:
+        if checksum_check != checksum_sum:
             response = b"\xCF"
             self.msg_reply(
                 response, desc=f"Checksum Fail ({checksum_sum} != {checksum_check})"
@@ -127,6 +136,15 @@ class RuidaEmulator:
             if self.channel:
                 self.channel("--> " + str(data.hex()))
             return
+        if self.simulate_upload_only:
+            try:
+                self._receive_named_upload(self.unswizzle(data))
+            except ValueError as e:
+                self.msg_reply(NAK, desc=str(e))
+            else:
+                self.msg_reply(ACK, desc="Upload packet accepted")
+            return
+        self.msg_reply(ACK, desc="Checksum match")
         self.write(data)
 
     def realtime_write(self, bytes_to_write):
@@ -137,6 +155,9 @@ class RuidaEmulator:
         @return: bytes to write.
         """
         self.swizzle_mode = False
+        if self.simulate_upload_only:
+            self.msg_reply(NAK, desc="Realtime commands disabled in upload simulator")
+            return
         self.msg_reply(b"\xCC")  # Clear ACK.
         self.write(bytes_to_write, unswizzle=False)
 
@@ -151,6 +172,9 @@ class RuidaEmulator:
         @return:
         """
         packet = self.unswizzle(data) if unswizzle else data
+        if self.simulate_upload_only:
+            self._receive_named_upload(packet)
+            return
         for command in parse_commands(packet):
             array = list(command)
             try:
@@ -160,6 +184,57 @@ class RuidaEmulator:
             except (RuidaCommandError, IndexError):
                 if self.channel:
                     self.channel(f"Process Failure: {str(bytes(array).hex())}")
+
+    def _receive_named_upload(self, packet):
+        """Store uploads in memory without dispatching any device commands."""
+        try:
+            if self._upload_state == "failed":
+                raise ValueError("Upload simulator must be restarted")
+            if self._upload_state is None:
+                self._upload_state = "begin"
+            if self._upload_state == "begin":
+                self._upload_pending.extend(packet)
+                if len(self._upload_pending) < len(BEGIN_FILE_TRANSFER):
+                    return
+                if not self._upload_pending.startswith(BEGIN_FILE_TRANSFER):
+                    raise ValueError("Expected named upload preamble")
+                packet = bytes(self._upload_pending[len(BEGIN_FILE_TRANSFER) :])
+                self._upload_pending.clear()
+                self._upload_state = "filename"
+            if self._upload_state == "filename":
+                self._upload_pending.extend(packet)
+                if len(self._upload_pending) >= len(SET_FILENAME):
+                    if not self._upload_pending.startswith(SET_FILENAME):
+                        raise ValueError("Expected named upload filename")
+                end = self._upload_pending.find(b"\x00", len(SET_FILENAME))
+                if end < 0:
+                    if len(self._upload_pending) > len(SET_FILENAME) + 9:
+                        raise ValueError("Upload filename is too long")
+                    return
+                try:
+                    name = self._upload_pending[len(SET_FILENAME) : end].decode("ascii")
+                except UnicodeDecodeError as e:
+                    raise ValueError("Upload filename must be ASCII") from e
+                named_upload_preamble(name)
+                if any(existing.upper() == name.upper() for existing in self.stored_files):
+                    raise ValueError("Upload filename already exists")
+                self._upload_filename = name
+                packet = bytes(self._upload_pending[end + 1 :])
+                self._upload_pending.clear()
+                self._upload_state = "body"
+            if self._upload_state == "body":
+                end = packet.find(END_OF_FILE)
+                if end >= 0 and end != len(packet) - 1:
+                    raise ValueError("Unexpected data after upload end")
+                self._upload_body.extend(packet)
+                if end >= 0:
+                    self.stored_files[self._upload_filename] = bytes(self._upload_body)
+                    self._upload_body.clear()
+                    self._upload_filename = None
+                    self._upload_state = None
+        except ValueError:
+            self._upload_state = "failed"
+            raise
 
     def _home_device(self):
         if hasattr(self.device.driver, "physical_home"):

@@ -28,15 +28,65 @@ import queue
 import struct
 import time
 import threading
+from concurrent.futures import Future
 
 from meerk40t.kernel import Service
 
-from .rdjob import ACK, NAK, ENQ, GET_SETTING, MEM_MACHINE_STATUS
+from .rdjob import (
+    ACK,
+    ENQ,
+    GET_SETTING,
+    MACHINE_STATUS_JOB_RUNNING,
+    MACHINE_STATUS_MOVING,
+    MACHINE_STATUS_PART_END,
+    MEM_MACHINE_STATUS,
+    NAK,
+    named_upload_chunks,
+)
 
 from .ruidatransport import RuidaTransport, TransportTimeout, TransportError
 import meerk40t.ruida.udp_transport as udp
 import meerk40t.ruida.usb_transport as usb
 # TODO: Define Session exceptions.
+
+
+def send_named_upload(filename, job_data, exchange):
+    """Exchange unswizzled upload chunks one at a time, requiring each ACK.
+
+    The caller must provide an exclusive, bounded exchange that returns the
+    response to each chunk, not a stale response from another transaction.
+    This experimental function is not exposed as a device or GUI action;
+    safe behavior has not been established for all jobs or controllers.
+    """
+    chunks = named_upload_chunks(filename, job_data)
+    for index, chunk in enumerate(chunks):
+        try:
+            response = exchange(chunk)
+        except (TransportTimeout, TimeoutError) as e:
+            raise TransportTimeout(
+                f"Named upload timed out at packet {index + 1}; transfer not confirmed"
+            ) from e
+        if response != ACK:
+            raise TransportError(
+                f"Named upload rejected or unexpected response at packet {index + 1}; "
+                "transfer not confirmed"
+            )
+
+
+class _NamedUpload:
+    def __init__(self, filename, job_data, address, magic):
+        self.filename = filename
+        self.job_data = job_data
+        self.address = address
+        self.magic = magic
+        self.future = Future()
+
+
+class _ConnectionTest:
+    def __init__(self, address):
+        self.address = address
+        self.future = Future()
+
 
 class RuidaSession:
     def __init__(self, service: Service):
@@ -60,6 +110,9 @@ class RuidaSession:
         self._responding = False
         self._ack_pending = False
         self._reply_pending = False
+        self._upload_lock = threading.Lock()
+        self._pending_uploads = set()
+        self._pending_connection_tests = set()
 
         # Stats for test and debug.
         self.sends = 0
@@ -73,7 +126,7 @@ class RuidaSession:
         self._handshake_thread = None
         self._timeout = 0.25
         self._tries = 4
-        self._is_shutdown = True
+        self._is_shutdown = False
         self._shutdown = False
         if self._handshake_thread is None:
             self._handshake_thread = threading.Thread(
@@ -121,13 +174,296 @@ class RuidaSession:
         self.events("Disconnected")
 
     def shutdown(self, *args, **kwargs):
-        if not self._is_shutdown:
+        with self._upload_lock:
             self._shutdown = True
-            while not self._is_shutdown:
-                continue
-            self._handshake_thread.join()
+        thread = self._handshake_thread
+        if thread is threading.current_thread():
+            return False
+        if thread is not None:
+            thread.join(timeout=3)
+            if thread.is_alive():
+                self.service.signal(
+                    "warning", "Ruida", self.service._("Session shutdown timed out")
+                )
+                return False
             self._handshake_thread = None
             self.close()
+        return True
+
+    def _queue_named_upload(self, filename, job_data):
+        """Queue an experimental UDP transfer as one exclusive session item."""
+        named_upload_chunks(filename, job_data)
+        if self.interface != "udp":
+            raise TransportError("Named uploads require UDP acknowledgements")
+        with self._upload_lock:
+            if self._shutdown or not self.connected:
+                raise ConnectionError("Not connected to the Ruida controller.")
+            if (
+                self.service.kernel.device is not self.service
+                or self.service.active_session is not self
+            ):
+                raise TransportError("The active device or session changed")
+            if (
+                self.transport is None
+                or self.transport.send_address != self.service.address
+            ):
+                raise TransportError("The active session uses a different address")
+            if self._pending_uploads or self._pending_connection_tests:
+                raise TransportError(
+                    "Another Ruida transfer or connection test is pending"
+                )
+            if self.service.driver.controller._upload_recovery_required:
+                raise TransportError("Recover the failed Ruida upload first")
+            if self.service.driver.controller.job.magic != self.service.magic:
+                raise TransportError("Ruida encoding is not synchronized")
+            request = _NamedUpload(
+                filename, job_data, self.service.address, self.service.magic
+            )
+            self._pending_uploads.add(request.future)
+            try:
+                self.send_q.put_nowait(request)
+            except queue.Full as e:
+                self._pending_uploads.discard(request.future)
+                raise TransportError("Ruida send queue is full") from e
+        return request.future
+
+    def queue_connection_test(self, address):
+        """Queue a UDP acknowledgment test on the existing session."""
+        request = _ConnectionTest(address)
+        with self._upload_lock:
+            if self.interface != "udp":
+                raise TransportError(
+                    self.service._("Connection test requires a UDP session")
+                )
+            if self._shutdown or not self.connected:
+                raise ConnectionError(
+                    self.service._("Not connected to the Ruida controller")
+                )
+            transport = self.transport
+            if transport is None or transport.send_address != address:
+                raise TransportError(
+                    self.service._("The active session uses a different address")
+                )
+            if self._pending_uploads:
+                raise TransportError(self.service._("A named upload is in progress"))
+            if self._pending_connection_tests:
+                raise TransportError(
+                    self.service._("A connection test is already in progress")
+                )
+            self._pending_connection_tests.add(request.future)
+            try:
+                self.send_q.put_nowait(request)
+            except queue.Full as e:
+                self._pending_connection_tests.discard(request.future)
+                raise TransportError(self.service._("Ruida send queue is full")) from e
+        return request.future
+
+    def _execute_connection_test(self, request):
+        if not request.future.set_running_or_notify_cancel():
+            with self._upload_lock:
+                self._pending_connection_tests.discard(request.future)
+            return
+        self._ack_pending = True
+        sent = False
+        completed = False
+        failure = None
+        job_lock = self.service.driver.controller._job_lock
+        locked = False
+        try:
+            locked = job_lock.acquire(False)
+            controller = self.service.driver.controller
+            if (
+                not locked
+                or not self.service.spooler.is_idle
+                or controller._send_thread is not None
+                or controller.machine_status is None
+                or not controller._idle
+            ):
+                raise TransportError(
+                    self.service._(
+                        "Controller is busy or status is unknown; connection test not sent"
+                    )
+                )
+            transport = self.transport
+            if (
+                self._shutdown
+                or not self.connected
+                or transport is None
+                or transport.send_address != request.address
+            ):
+                raise TransportError(
+                    self.service._("Ruida session changed during connection test")
+                )
+            if transport.has_pending_data():
+                raise TransportError(
+                    self.service._(
+                        "Unread UDP responses; connection test is inconclusive"
+                    )
+                )
+            if self._shutdown or self.transport is not transport:
+                raise TransportError(
+                    self.service._("Ruida session changed during connection test")
+                )
+            transport.write(self._package(ENQ))
+            sent = True
+            self.sends += 1
+            for attempt in range(4):
+                if self._shutdown:
+                    raise TransportError(
+                        self.service._("Ruida session stopped during connection test")
+                    )
+                try:
+                    response = self.unswizzle(transport.read_controller_reply())
+                except TransportTimeout:
+                    if attempt == 3:
+                        raise
+                    continue
+                if response != ACK:
+                    raise TransportError(
+                        self.service._("Unexpected response to Ruida connection test")
+                    )
+                self.acks += 1
+                completed = True
+                break
+        except (TransportError, TransportTimeout, OSError) as e:
+            if sent:
+                self._responding = False
+            failure = e
+        finally:
+            if locked:
+                job_lock.release()
+            self._ack_pending = False
+            if not completed and failure is None:
+                self._responding = False
+                failure = TransportError(
+                    self.service._("Ruida connection test failed unexpectedly")
+                )
+            with self._upload_lock:
+                self._pending_connection_tests.discard(request.future)
+            if failure is None:
+                request.future.set_result(None)
+            else:
+                request.future.set_exception(failure)
+
+    def _execute_named_upload(self, request):
+        """Run only on the handshaker thread; never retransmit an upload chunk."""
+        if not request.future.set_running_or_notify_cancel():
+            with self._upload_lock:
+                self._pending_uploads.discard(request.future)
+            return
+
+        sent = False
+        locked = False
+        completed = False
+        failure = None
+        job_lock = self.service.driver.controller._job_lock
+
+        def exchange(chunk):
+            nonlocal sent
+            if (
+                self._shutdown
+                or not self.connected
+                or self.transport is not transport
+                or transport.send_address != request.address
+                or self.service.address != request.address
+                or self.service.kernel.device is not self.service
+                or self.service.active_session is not self
+                or self.service.magic != request.magic
+                or self.service.driver.controller.job.magic != request.magic
+            ):
+                raise TransportError("Ruida session stopped during upload")
+            sent = True
+            transport.write(self._package(chunk))
+            self.sends += 1
+            for attempt in range(max(1, self._tries)):
+                if self._shutdown:
+                    raise TransportError("Ruida session stopped during upload")
+                try:
+                    reply = self.unswizzle(transport.read_controller_reply())
+                except TransportTimeout:
+                    if attempt + 1 == max(1, self._tries):
+                        raise
+                    continue
+                if reply == ACK:
+                    self.acks += 1
+                elif reply == NAK:
+                    self.naks += 1
+                return reply
+            raise TransportTimeout()
+
+        self._ack_pending = True
+        try:
+            locked = job_lock.acquire(False)
+            controller = self.service.driver.controller
+            if (
+                not locked
+                or not self.service.spooler.is_idle
+                or self.service.spooler.queue
+                or controller._send_thread is not None
+                or controller._upload_recovery_required
+                or controller.machine_status is None
+                or not controller._idle
+            ):
+                raise TransportError(
+                    "Controller is busy or status is unknown; upload not sent"
+                )
+            transport = self.transport
+            if (
+                self._shutdown
+                or not self.connected
+                or transport is None
+                or transport.send_address != request.address
+                or self.service.address != request.address
+                or self.service.kernel.device is not self.service
+                or self.service.active_session is not self
+                or self.service.magic != request.magic
+                or controller.job.magic != request.magic
+            ):
+                raise TransportError("Ruida session changed; upload not sent")
+            if transport.has_pending_data():
+                raise TransportError("Unread UDP responses; upload not sent")
+            send_named_upload(request.filename, request.job_data, exchange)
+            completed = True
+        except (TransportError, TransportTimeout, OSError) as e:
+            failure = e
+            # A partial transfer leaves the controller's interpretation of
+            # subsequent packets unknown. Do not reconnect or send queued data.
+            if sent:
+                with self._upload_lock:
+                    self._shutdown = True
+                    controller._upload_recovery_required = True
+                self._responding = False
+                message = self.service._(
+                    "Upload failed; controller state is unknown. Check the controller "
+                    "and clear queued jobs before using the ruida_recover command."
+                )
+                self.service.signal("warning", "Ruida", message)
+                self.events(message)
+                self.close()
+        finally:
+            if sent:
+                with self._upload_lock:
+                    controller._upload_waiting_for_idle = True
+                controller.machine_status = None
+                controller._idle = False
+            if locked:
+                job_lock.release()
+            self._ack_pending = False
+            if not completed and failure is None:
+                with self._upload_lock:
+                    self._shutdown = True
+                    if sent:
+                        controller._upload_recovery_required = True
+                self._responding = False
+                failure = TransportError(
+                    "Ruida upload failed unexpectedly; session stopped"
+                )
+            with self._upload_lock:
+                self._pending_uploads.discard(request.future)
+            if failure is None:
+                request.future.set_result(None)
+            else:
+                request.future.set_exception(failure)
 
     def set_timeout(self, seconds):
         '''Set the receive timeout.
@@ -153,6 +489,7 @@ class RuidaSession:
     @property
     def connected(self):
         return (not self._is_shutdown
+                and not self._shutdown
                 and self._responding
                 and (self.transport is not None
                      and self.transport.connected))
@@ -160,6 +497,32 @@ class RuidaSession:
     @property
     def is_busy(self):
         return self._reply_pending or self._ack_pending
+
+    @property
+    def upload_blocks_spooling(self):
+        with self._upload_lock:
+            if self._pending_uploads:
+                return True
+            controller = self.service.driver.controller
+            if controller._upload_recovery_required:
+                return True
+            if not controller._upload_waiting_for_idle:
+                return False
+            status = controller.machine_status
+            if (
+                self._shutdown
+                or not self.connected
+                or status is None
+                or status & (
+                    MACHINE_STATUS_MOVING
+                    | MACHINE_STATUS_PART_END
+                    | MACHINE_STATUS_JOB_RUNNING
+                )
+                or not controller._idle
+            ):
+                return True
+            controller._upload_waiting_for_idle = False
+            return False
 
     def abort_connect(self):
         if self.transport is not None:
@@ -227,8 +590,10 @@ class RuidaSession:
         '''
         # Wait for init to complete. Need the swizzle method from RDJob.
         # TODO: Has the chicken/egg been resolved?
-        while self.swizzle is None or self.unswizzle is None:
+        while (self.swizzle is None or self.unswizzle is None) and not self._shutdown:
             time.sleep(0.25)
+        if self._shutdown:
+            return
         if not self.connected:
             self.update_connect_status()
             self._open()
@@ -284,6 +649,31 @@ class RuidaSession:
             self.update_connect_status()
 
     def _ruida_handshaker(self):
+        try:
+            self._run_handshaker()
+        finally:
+            try:
+                self.close()
+            finally:
+                with self._upload_lock:
+                    self._shutdown = True
+                    pending_requests = tuple(
+                        self._pending_uploads | self._pending_connection_tests
+                    )
+                    self._pending_uploads.clear()
+                    self._pending_connection_tests.clear()
+                try:
+                    for future in pending_requests:
+                        if future.set_running_or_notify_cancel():
+                            future.set_exception(
+                                TransportError("Ruida session stopped before request")
+                            )
+                finally:
+                    self._ack_pending = False
+                    self._reply_pending = False
+                    self._is_shutdown = True
+
+    def _run_handshaker(self):
         '''This is a thread which handles the SEND - ACK - REPLY handshake.
 
         The purpose is to guarantee message sync and graceful failure handling.
@@ -334,6 +724,12 @@ class RuidaSession:
                     # TODO: Could add a sanity check on connect state.
                 if self._shutdown or _message is None:
                     continue
+                if isinstance(_message, _NamedUpload):
+                    self._execute_named_upload(_message)
+                    continue
+                if isinstance(_message, _ConnectionTest):
+                    self._execute_connection_test(_message)
+                    continue
                 # Transition
                 # Check for only KNOWN command expecting a reply.
                 if (_message[0] == 0xDA
@@ -350,7 +746,7 @@ class RuidaSession:
 
                 # ACK_PENDING
                 _tries = self._tries
-                while self._ack_pending:
+                while self._ack_pending and not self._shutdown:
                     try:
                         _data = self.transport.read(1)
                     except (TransportTimeout, TransportError, AttributeError):
@@ -395,7 +791,7 @@ class RuidaSession:
 
                 # REPLY_PENDING
                 _tries = self._tries
-                while self._reply_pending:
+                while self._reply_pending and not self._shutdown:
                     try:
                         _data = self.transport.read(9) # Length is USB only.
                         self._reply_pending = False
@@ -416,4 +812,3 @@ class RuidaSession:
                         "pipe;usb_status", "Ruida comms ERROR")
                     self.events("Ruida comms error.")
                     self._responding = False
-        self._is_shutdown = True

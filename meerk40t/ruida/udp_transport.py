@@ -1,6 +1,8 @@
 '''Transport layer interface for UDP comms.'''
 
+import select
 import socket
+import time
 
 from meerk40t.kernel import Service
 
@@ -12,6 +14,7 @@ class UDPTransport(RuidaTransport):
         self.send_address = service.address
         self.recv_address = None
         self.socket = None
+        self._reply_address = None
 
         # These are defined by the Ruida controller and NOT configurable.
         self.send_port = 50200
@@ -45,6 +48,7 @@ class UDPTransport(RuidaTransport):
             return
         self.socket.close()
         self.socket = None
+        self._reply_address = None
 
     def read(self, n: int) -> bytes:
         '''Read n bytes from the transport interface.
@@ -72,6 +76,42 @@ class UDPTransport(RuidaTransport):
             self.socket.sendto(data, (self.send_address, self.send_port))
         except OSError:
             raise TransportError
+
+    def read_controller_reply(self):
+        """Ignore other sources while keeping a bounded receive deadline."""
+        if not self.is_open:
+            raise TransportError("UDP transport is not open")
+        try:
+            if self._reply_address is None:
+                self._reply_address = (
+                    socket.gethostbyname(self.send_address),
+                    self.send_port,
+                )
+            deadline = time.monotonic() + self._s_to
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TransportTimeout()
+                self.socket.settimeout(remaining)
+                data, address = self.socket.recvfrom(1024)
+                if address == self._reply_address:
+                    return data
+                self.dropped_packets += 1
+        except socket.timeout as e:
+            raise TransportTimeout from e
+        except OSError as e:
+            raise TransportError("Could not read the controller reply") from e
+        finally:
+            self.socket.settimeout(self._s_to)
+
+    def has_pending_data(self):
+        """Check for unread datagrams without consuming them."""
+        if not self.is_open:
+            raise TransportError("UDP transport is not open")
+        try:
+            return bool(select.select([self.socket], [], [], 0)[0])
+        except (OSError, ValueError) as e:
+            raise TransportError("Could not check UDP transport") from e
 
     def set_timeout(self, seconds: float):
         '''Set the receive timeout.
