@@ -1284,6 +1284,19 @@ _WX_BUTTON_BASE = (
 )
 
 
+def bind_linux_tooltip_refresh(control):
+    if platform.system() != "Linux":
+        return
+
+    def on_motion(event):
+        tooltip = control.GetToolTip()
+        if tooltip is not None:
+            control.SetToolTip(tooltip.GetTip())
+        event.Skip()
+
+    control.Bind(wx.EVT_MOTION, on_motion)
+
+
 class wxButton(_WX_BUTTON_BASE):
     """
     This class wraps around wx.Button and creates a series of mouse over tool tips to permit Linux tooltips that

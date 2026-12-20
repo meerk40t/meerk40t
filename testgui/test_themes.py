@@ -34,6 +34,7 @@ class TestSystemTheme(unittest.TestCase):
 
     def make_themes(self, forced_theme):
         kernel = Kernel("ThemesTest", "1", "ThemesTest", ignore_settings=True)
+        self.addCleanup(kernel)
         kernel.root.forced_theme = forced_theme
         return self.themes_module.Themes(kernel)
 
@@ -137,6 +138,7 @@ class TestSystemTheme(unittest.TestCase):
 
     def test_system_change_dispatches_theme_update(self):
         kernel = Kernel("ThemesTest", "1", "ThemesSignals", ignore_settings=True)
+        self.addCleanup(kernel)
         kernel.root.forced_theme = "default"
         listener = Mock()
         with ExitStack() as stack:

@@ -25,6 +25,7 @@ class TestConsoleTheme(unittest.TestCase):
         self.history = patch.object(self.consolepanel.ConsolePanel, "load_log")
         self.history.start()
         self.kernel = Kernel("ConsoleTest", "1", "ConsoleTest", ignore_settings=True)
+        self.addCleanup(self.kernel)
         self.kernel.root.forced_theme = "dark"
         self.themes = self.themes_module.Themes(self.kernel)
         self.frame = wx.Frame(None)
@@ -153,3 +154,60 @@ class TestConsoleTheme(unittest.TestCase):
             self.assertEqual(
                 control.GetBackgroundColour().Get(), self.themes.get("text_bg").Get()
             )
+
+    def test_rich_scrollback_is_bounded_and_survives_theme_change(self):
+        panel = self.consolepanel.ConsolePanel(self.frame, context=self.context)
+        with patch.object(self.consolepanel, "RICH_CONSOLE_LIMIT", 120):
+            for i in range(20):
+                panel.update_text_rich(f"line {i:02d}\n")
+            before = panel.text_main.GetValue()
+            self.assertNotIn("line 00", before)
+            self.assertIn("line 19", before)
+            self.assertLessEqual(len(before), 120)
+            self.assertLessEqual(panel._rich_text_history_size, 120)
+            self.switch_theme(panel, "light")
+            self.assertEqual(panel.text_main.GetValue(), before)
+
+            panel.clear()
+            panel.update_text_rich("\033[31m" + "x" * 250)
+            before = panel.text_main.GetValue()
+            self.assertLessEqual(len(before), 120)
+            self.assertTrue(before)
+            self.assertEqual(
+                self.text_style(panel, "x").GetTextColour(), wx.Colour("red")
+            )
+            self.switch_theme(panel, "dark")
+            self.assertEqual(panel.text_main.GetValue(), before)
+            self.assertEqual(
+                self.text_style(panel, "x").GetTextColour(), wx.Colour("red")
+            )
+            panel.clear()
+            panel.update_text_rich("z" * 100 + "\033[31m" + "x" * 58)
+            self.assertEqual(panel.text_main.GetValue(), "x" * 58)
+            self.assertEqual(
+                self.text_style(panel, "x").GetTextColour(), wx.Colour("red")
+            )
+            self.switch_theme(panel, "light")
+            self.assertEqual(panel.text_main.GetValue(), "x" * 58)
+            self.assertEqual(
+                self.text_style(panel, "x").GetTextColour(), wx.Colour("red")
+            )
+
+    def test_rich_scrollback_enforces_the_actual_limit(self):
+        panel = self.consolepanel.ConsolePanel(self.frame, context=self.context)
+        document = SimpleNamespace(value="")
+        document.GetLastPosition = lambda: len(document.value)
+        document.Remove = lambda start, end: setattr(
+            document, "value", document.value[:start] + document.value[end:]
+        )
+        panel.text_main = document
+        with patch.object(
+            panel,
+            "process_text_rich_line",
+            side_effect=lambda text: setattr(document, "value", document.value + text),
+        ):
+            panel.update_text_rich("x" * (self.consolepanel.RICH_CONSOLE_LIMIT + 1))
+        self.assertLessEqual(len(document.value), self.consolepanel.RICH_CONSOLE_LIMIT)
+        self.assertLessEqual(
+            panel._rich_text_history_size, self.consolepanel.RICH_CONSOLE_LIMIT
+        )

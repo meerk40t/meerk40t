@@ -90,9 +90,13 @@ class GuiColors(Service):
         for key, value in current_defaults.items():
             self.setting(str, key, value)
         self.setting(str, "theme_default_bed", "")
-        self._theme_default_colors = self._infer_previous_theme_defaults(
-            current_defaults
-        )
+        self.setting(bool, "theme_bright_defaults", False)
+        if self.theme_bright_defaults:
+            self._theme_default_colors = dict(default_color)
+        else:
+            self._theme_default_colors = self._infer_previous_theme_defaults(
+                current_defaults
+            )
         if self.theme_default_bed:
             self._theme_default_colors["bed"] = self.theme_default_bed
         self.on_theme_changed("startup")
@@ -139,7 +143,11 @@ class GuiColors(Service):
     @signal_listener("theme")
     def on_theme_changed(self, origin, *args):
         previous_defaults = self._theme_default_colors
-        new_defaults = self._defaults_for_theme()
+        new_defaults = (
+            dict(default_color)
+            if self.theme_bright_defaults
+            else self._defaults_for_theme()
+        )
         for key, new_default in new_defaults.items():
             current_color = self.__dict__.get(key, default_color[key])
             previous_default = previous_defaults.get(key, default_color[key])
@@ -250,6 +258,9 @@ class GuiColors(Service):
         """
         Reset all colors to default values...
         """
-        colors = default_color if brighter else self._defaults_for_theme()
+        self.theme_bright_defaults = brighter
+        colors = dict(default_color) if brighter else self._defaults_for_theme()
         for key, value in colors.items():
             setattr(self, key, value)
+        self._theme_default_colors = colors
+        self.theme_default_bed = colors["bed"]

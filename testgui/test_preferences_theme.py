@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 import wx
 import wx.aui
@@ -24,6 +24,7 @@ class TestPreferencesTheme(unittest.TestCase):
         )
         self.appearance.start()
         kernel = Kernel("PreferencesTest", "1", "PreferencesTest", ignore_settings=True)
+        self.addCleanup(kernel)
         kernel.root.forced_theme = "dark"
         self.themes = self.themes_module.Themes(kernel)
         self.frame = wx.Frame(None)
@@ -110,6 +111,7 @@ class TestPreferencesTheme(unittest.TestCase):
         kernel = Kernel(
             "PreferencesTest", "1", "PreferencesSystem", ignore_settings=True
         )
+        self.addCleanup(kernel)
         kernel.root.forced_theme = "default"
         with patch.object(wx, "SystemSettings", DarkSystemSettings):
             themes = self.themes_module.Themes(kernel)
@@ -117,6 +119,29 @@ class TestPreferencesTheme(unittest.TestCase):
         self.assertGreater(
             themes.get("preferences_bg").Red(), themes.get("win_bg").Red()
         )
+
+    def test_alignment_buttons_refresh_linux_tooltips(self):
+        from meerk40t.gui.scenewidgets import selectionwidget
+
+        context = SimpleNamespace(themes=self.themes, _=lambda text: text)
+        with patch.object(selectionwidget, "bind_linux_tooltip_refresh") as bind:
+            dialog = selectionwidget.RefAlign(context, self.frame)
+        try:
+            self.assertEqual(
+                bind.call_args_list,
+                [call(dialog.button_OK), call(dialog.button_CANCEL)],
+            )
+        finally:
+            dialog.Destroy()
+
+        control = Mock()
+        control.GetToolTip.return_value.GetTip.return_value = "tooltip"
+        with patch.object(self.wxutils.platform, "system", return_value="Linux"):
+            self.wxutils.bind_linux_tooltip_refresh(control)
+        event = Mock()
+        control.Bind.call_args[0][1](event)
+        control.SetToolTip.assert_called_once_with("tooltip")
+        event.Skip.assert_called_once_with()
 
     def test_ruida_configuration_dark_and_live_theme_switch(self):
         from meerk40t.ruida.gui.ruidaconfig import RuidaConfiguration
