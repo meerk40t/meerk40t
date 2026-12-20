@@ -98,11 +98,11 @@ class SelectDevice(wx.Dialog):
         sizer_2 = wx.StdDialogButtonSizer()
         sizer_main.Add(sizer_2, 0, wx.ALIGN_RIGHT | wx.ALL, 4)
 
-        self.button_OK = wxButton(self, wx.ID_OK, "")
+        self.button_OK = wx.Button(self, wx.ID_OK, "")
         self.button_OK.SetDefault()
         sizer_2.AddButton(self.button_OK)
 
-        self.button_CANCEL = wxButton(self, wx.ID_CANCEL, "")
+        self.button_CANCEL = wx.Button(self, wx.ID_CANCEL, "")
         sizer_2.AddButton(self.button_CANCEL)
 
         sizer_2.Realize()

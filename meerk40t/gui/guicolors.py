@@ -11,7 +11,7 @@ import random
 
 import wx
 
-from meerk40t.kernel import Service
+from meerk40t.kernel import Service, signal_listener
 from meerk40t.svgelements import Color
 
 
@@ -53,10 +53,7 @@ default_color = {
 
 # Laserology proposed the following values:
 def to_hex(col:wx.Colour):
-    def plain(num:int):
-        return hex(num)[2:4]
-    s = f"#{plain(col.red)}{plain(col.green)}{plain(col.blue)}{plain(col.alpha)}"
-    return s
+    return f"#{col.red:02X}{col.green:02X}{col.blue:02X}{col.alpha:02X}"
 
 default_colors_dark= {
     "grid": "#6B6B6B",
@@ -89,12 +86,67 @@ class GuiColors(Service):
 
     def __init__(self, kernel, *args, **kwargs):
         Service.__init__(self, kernel, "colors")
-        _ = kernel.translation
-        for key, value in default_color.items():
-            if self._kernel.root.themes.dark and key in default_colors_dark:
-                value = default_colors_dark[key]
+        current_defaults = self._defaults_for_theme()
+        for key, value in current_defaults.items():
             self.setting(str, key, value)
+        self.setting(str, "theme_default_bed", "")
+        self._theme_default_colors = self._infer_previous_theme_defaults(
+            current_defaults
+        )
+        if self.theme_default_bed:
+            self._theme_default_colors["bed"] = self.theme_default_bed
+        self.on_theme_changed("startup")
 
+    def _defaults_for_theme(self):
+        colors = dict(default_color)
+        if self._kernel.root.themes.dark:
+            colors.update(default_colors_dark)
+            colors["bed"] = to_hex(self._kernel.root.themes.get("win_bg"))
+        return colors
+
+    def _infer_previous_theme_defaults(self, current_defaults):
+        dark_defaults = dict(default_color)
+        dark_defaults.update(default_colors_dark)
+        dark_score = 0
+        light_score = 0
+        for key, dark_default in default_colors_dark.items():
+            current = self.__dict__.get(key, current_defaults[key])
+            dark_score += self._matches_color(current, dark_default)
+            light_score += self._matches_color(current, default_color[key])
+
+        if dark_score >= 4 and dark_score > light_score:
+            return dark_defaults
+        if light_score >= 4 and light_score > dark_score:
+            return dict(default_color)
+        return current_defaults
+
+    @staticmethod
+    def _matches_color(color, default):
+        if color == "default":
+            return True
+        try:
+            first = Color(color)
+            second = Color(default)
+        except (TypeError, ValueError):
+            return color == default
+        return (first.red, first.green, first.blue, first.alpha) == (
+            second.red,
+            second.green,
+            second.blue,
+            second.alpha,
+        )
+
+    @signal_listener("theme")
+    def on_theme_changed(self, origin, *args):
+        previous_defaults = self._theme_default_colors
+        new_defaults = self._defaults_for_theme()
+        for key, new_default in new_defaults.items():
+            current_color = self.__dict__.get(key, default_color[key])
+            previous_default = previous_defaults.get(key, default_color[key])
+            if self._matches_color(current_color, previous_default):
+                setattr(self, key, new_default)
+        self._theme_default_colors = new_defaults
+        self.theme_default_bed = new_defaults["bed"]
         self.sanity_check()
 
     def __getattr__(self, item):
@@ -198,8 +250,6 @@ class GuiColors(Service):
         """
         Reset all colors to default values...
         """
-        for key, value in default_color.items():
+        colors = default_color if brighter else self._defaults_for_theme()
+        for key, value in colors.items():
             setattr(self, key, value)
-        if self._kernel.root.themes.dark and not brighter:
-            for key, value in default_colors_dark.items():
-                setattr(self, key, value)

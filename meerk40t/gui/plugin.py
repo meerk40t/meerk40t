@@ -682,7 +682,9 @@ and a wxpython version <= 4.1.1."""
             )
             def shutdown(**kwargs):
                 try:
-                    meerk40tgui.TopWindow.Close()
+                    top_window = meerk40tgui.TopWindow
+                    if getattr(top_window, "state", None) != 5:
+                        top_window.Close()
                 except AttributeError:
                     pass
 

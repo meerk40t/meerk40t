@@ -6,7 +6,11 @@ from wx import aui
 
 from meerk40t.gui.icons import STD_ICON_SIZE, icons8_console
 from meerk40t.gui.mwindow import MWindow
-from meerk40t.gui.wxutils import TextCtrl, dispatch_to_main_thread
+from meerk40t.gui.wxutils import (
+    TextCtrl,
+    dispatch_to_main_thread,
+    set_color_according_to_theme,
+)
 from meerk40t.kernel import signal_listener
 
 try:
@@ -179,6 +183,7 @@ class ConsolePanel(wx.ScrolledWindow):
             self, wx.ID_ANY, "", style=wx.TE_PROCESS_ENTER | wx.TE_PROCESS_TAB
         )
         self.richtext = False
+        self._rich_text_history = []
 
         try:
             self.text_main = richtext.RichTextCtrl(
@@ -348,6 +353,46 @@ class ConsolePanel(wx.ScrolledWindow):
     def clear(self):
         self.text_main.SetValue("")
         self.text_main.Clear()
+        self._rich_text_history.clear()
+
+    @signal_listener("theme")
+    @dispatch_to_main_thread
+    def on_theme_changed(self, origin, *args):
+        set_color_according_to_theme(self.text_entry, "text_bg", "text_fg")
+        if not self.richtext:
+            set_color_according_to_theme(self.text_main, "text_bg", "text_fg")
+            return
+
+        background = self.background_color()
+        foreground = self.context.themes.get("text_fg")
+        self.style.SetBackgroundColour(background)
+        self.style.SetTextColour(foreground)
+        self.text_entry.SetDefaultStyle(self.style)
+
+        selection = self.text_main.GetSelectionRange()
+        selection_start, selection_end = selection.GetStart(), selection.GetEnd()
+        insertion_point = self.text_main.GetInsertionPoint()
+        scroll_position = self.text_main.GetScrollPos(wx.VERTICAL)
+        self.text_main.Freeze()
+        try:
+            self.text_main.EndAllStyles()
+            self.text_main.Clear()
+            self.text_main.SetForegroundColour(foreground)
+            self.text_main.SetBackgroundColour(background)
+            self.text_main.SetBasicStyle(self.style)
+            self.text_main.SetDefaultStyle(self.style)
+            for text in self._rich_text_history:
+                self.process_text_rich_line(text, refresh=False)
+            if selection_start != selection_end:
+                self.text_main.SetSelection(selection_start, selection_end)
+            else:
+                self.text_main.SetInsertionPoint(insertion_point)
+            self.text_main.ScrollLines(
+                scroll_position - self.text_main.GetScrollPos(wx.VERTICAL)
+            )
+        finally:
+            self.text_main.Thaw()
+        self.text_main.Refresh()
 
     def update_text(self, text):
         with self._buffer_lock:
@@ -374,7 +419,9 @@ class ConsolePanel(wx.ScrolledWindow):
 
     def update_text_rich(self, text):
         # If rich called by self._update_text
-        self.process_text_rich_line(str(text))
+        text = str(text)
+        self._rich_text_history.append(text)
+        self.process_text_rich_line(text)
 
     def process_text_text_line(self, lines):
         text = ""
@@ -406,7 +453,7 @@ class ConsolePanel(wx.ScrolledWindow):
         if text:
             self.text_main.AppendText(text)
 
-    def process_text_rich_line(self, lines):
+    def process_text_rich_line(self, lines, refresh=True):
         """
         Update rich text code line. This only works if text_main is a RichText box.
 
@@ -458,8 +505,9 @@ class ConsolePanel(wx.ScrolledWindow):
         if open_style:
             self.text_main.EndStyle()
 
-        self.text_main.ScrollIntoView(self.text_main.GetLastPosition(), wx.WXK_END)
-        self.text_main.Update()
+        if refresh:
+            self.text_main.ScrollIntoView(self.text_main.GetLastPosition(), wx.WXK_END)
+            self.text_main.Update()
 
     def on_text_uri(self, event):
         mouse_event = event.GetMouseEvent()

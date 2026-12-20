@@ -366,7 +366,7 @@ class Warnings:
         sizer.Add(panel, 1, wx.EXPAND, 0)
 
         btnsizer = wx.StdDialogButtonSizer()
-        btn = wxButton(dlg, wx.ID_OK)
+        btn = wx.Button(dlg, wx.ID_OK)
         btn.SetDefault()
         btnsizer.AddButton(btn)
         # btn = wx.Button(dlg, wx.ID_CANCEL)

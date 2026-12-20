@@ -7,6 +7,10 @@ from meerk40t.device.gui.warningpanel import WarningPanel
 from meerk40t.gui.choicepropertypanel import ChoicePropertyPanel
 from meerk40t.gui.icons import icons8_administrative_tools
 from meerk40t.gui.mwindow import MWindow
+from meerk40t.gui.wxutils import (
+    apply_settings_surface_colors,
+    update_settings_tab_colors,
+)
 from meerk40t.kernel import signal_listener
 
 _ = wx.GetTranslation
@@ -39,10 +43,7 @@ class MoshiDriverGui(MWindow):
             | wx.aui.AUI_NB_TAB_MOVE,
         )
         self.window_context.themes.set_window_colors(self.notebook_main)
-        bg_std = self.window_context.themes.get("win_bg")
-        bg_active = self.window_context.themes.get("highlight")
-        self.notebook_main.GetArtProvider().SetColour(bg_std)
-        self.notebook_main.GetArtProvider().SetActiveColour(bg_active)
+        update_settings_tab_colors(self.notebook_main, self.window_context.themes)
         self.sizer.Add(self.notebook_main, 1, wx.EXPAND, 0)
 
         self.panels = []
@@ -80,6 +81,7 @@ class MoshiDriverGui(MWindow):
         self.notebook_main.AddPage(panel_actions, _("Default Actions"))
         self.notebook_main.AddPage(newpanel, _("Display Options"))
 
+        apply_settings_surface_colors(self, self.window_context.themes)
         self.Layout()
         self.restore_aspect()
 

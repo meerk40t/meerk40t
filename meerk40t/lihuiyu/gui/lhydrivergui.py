@@ -11,7 +11,9 @@ from meerk40t.gui.wxutils import (
     ScrolledPanel,
     StaticBoxSizer,
     TextCtrl,
+    apply_settings_surface_colors,
     dip_size,
+    update_settings_tab_colors,
     wxCheckBox,
     wxStaticText,
 )
@@ -28,6 +30,7 @@ class ConfigurationUsb(wx.Panel):
         kwds["style"] = kwds.get("style", 0)
         wx.Panel.__init__(self, *args, **kwds)
         self.context = context
+        self.context.themes.set_window_colors(self)
 
         sizer_usb_settings = StaticBoxSizer(
             self, wx.ID_ANY, _("USB Settings"), wx.VERTICAL
@@ -223,6 +226,7 @@ class ConfigurationTcp(wx.Panel):
         kwds["style"] = kwds.get("style", 0)
         wx.Panel.__init__(self, *args, **kwds)
         self.context = context
+        self.context.themes.set_window_colors(self)
 
         sizer_13 = StaticBoxSizer(self, wx.ID_ANY, _("TCP Settings"), wx.HORIZONTAL)
 
@@ -285,6 +289,7 @@ class ConfigurationInterfacePanel(ScrolledPanel):
         kwds["style"] = kwds.get("style", 0)
         ScrolledPanel.__init__(self, *args, **kwds)
         self.context = context
+        self.context.themes.set_window_colors(self)
 
         sizer_page_1 = wx.BoxSizer(wx.VERTICAL)
 
@@ -398,10 +403,7 @@ class LihuiyuDriverGui(MWindow):
             | wx.aui.AUI_NB_TAB_MOVE,
         )
         self.window_context.themes.set_window_colors(self.notebook_main)
-        bg_std = self.window_context.themes.get("win_bg")
-        bg_active = self.window_context.themes.get("highlight")
-        self.notebook_main.GetArtProvider().SetColour(bg_std)
-        self.notebook_main.GetArtProvider().SetActiveColour(bg_active)
+        update_settings_tab_colors(self.notebook_main, self.window_context.themes)
 
         self.sizer.Add(self.notebook_main, 1, wx.EXPAND, 0)
         self.panels = []
@@ -454,6 +456,7 @@ class LihuiyuDriverGui(MWindow):
         self.notebook_main.AddPage(panel_actions, _("Default Actions"))
         self.notebook_main.AddPage(panel_format, _("Display Options"))
 
+        apply_settings_surface_colors(self, self.window_context.themes)
         self.Layout()
         self.restore_aspect(honor_initial_values=True)
 

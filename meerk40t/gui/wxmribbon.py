@@ -631,6 +631,19 @@ class MKRibbonBarPanel(RibbonBarPanel):
             return
         self.restart()
 
+    @signal_listener("theme")
+    def on_theme_changed(self, origin, *args):
+        self.art.establish_colors()
+        for page in self.pages:
+            for panel in page.panels:
+                if panel is None:
+                    continue
+                for button in panel.buttons:
+                    button.available_bitmaps.clear()
+                    button.available_bitmaps_disabled.clear()
+                    button.invalidate_drawing_cache()
+        self.redrawn()
+
     @signal_listener("ribbon_show_labels")
     def on_show_labels_change(self, origin, value, *args):
         if self.allow_labels:
