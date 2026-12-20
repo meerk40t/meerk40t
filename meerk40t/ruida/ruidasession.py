@@ -177,15 +177,18 @@ class RuidaSession:
         with self._upload_lock:
             self._shutdown = True
         thread = self._handshake_thread
-        if thread is not None and thread is not threading.current_thread():
+        if thread is threading.current_thread():
+            return False
+        if thread is not None:
             thread.join(timeout=3)
             if thread.is_alive():
                 self.service.signal(
                     "warning", "Ruida", self.service._("Session shutdown timed out")
                 )
-                return
+                return False
             self._handshake_thread = None
             self.close()
+        return True
 
     def _queue_named_upload(self, filename, job_data):
         """Queue an experimental UDP transfer as one exclusive session item."""
@@ -308,7 +311,7 @@ class RuidaSession:
                         self.service._("Ruida session stopped during connection test")
                     )
                 try:
-                    response = self.unswizzle(transport.read(1))
+                    response = self.unswizzle(transport.read_controller_reply())
                 except TransportTimeout:
                     if attempt == 3:
                         raise
@@ -479,6 +482,7 @@ class RuidaSession:
     @property
     def connected(self):
         return (not self._is_shutdown
+                and not self._shutdown
                 and self._responding
                 and (self.transport is not None
                      and self.transport.connected))

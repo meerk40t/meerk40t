@@ -6,6 +6,8 @@ ruida files (*.rd) and turn them likewise into cutcode.
 """
 
 import inspect
+import os
+import tempfile
 
 from meerk40t.core.view import View
 from meerk40t.device.devicechoices import get_effect_choices, get_operation_choices
@@ -402,7 +404,12 @@ class RuidaDevice(Service, Status):
                     and self.interface != self.active_session.interface
                 ):
                     self.driver.controller.pause_monitor()
-                    self.active_session.shutdown()
+                    if not self.active_session.shutdown():
+                        self.driver.controller.resume_monitor()
+                        channel(
+                            _("Ruida session is still stopping; retry the interface change.")
+                        )
+                        return
                     self.active_session = None
 
                 if self.active_session is None:  # Start or restart.
@@ -614,8 +621,22 @@ class RuidaDevice(Service, Status):
                 channel(_("Could not export Ruida job: {error}").format(error=str(e)))
                 return
             try:
-                with open(filename, "wb") as f:
-                    f.write(encode_bytes(job_data, magic=magic))
+                temporary = None
+                try:
+                    with tempfile.NamedTemporaryFile(
+                        mode="wb",
+                        dir=os.path.dirname(os.path.abspath(filename)),
+                        prefix=".meerk40t-",
+                        suffix=".rdtmp",
+                        delete=False,
+                    ) as f:
+                        temporary = f.name
+                        f.write(encode_bytes(job_data, magic=magic))
+                    os.replace(temporary, filename)
+                    temporary = None
+                finally:
+                    if temporary is not None:
+                        os.unlink(temporary)
             except OSError:
                 channel(_("Could not save: {filename}").format(filename=filename))
 

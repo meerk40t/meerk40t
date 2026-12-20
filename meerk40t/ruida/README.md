@@ -42,7 +42,8 @@ behavior.
 The experimental UDP session transfer serializes all upload packets against
 other traffic, requires a known idle controller status, rejects unsynchronized
 conditions before sending,
-checks the UDP response source, and stops the session after a transfer failure.
+ignores UDP replies from other sources within a bounded timeout, and stops the
+session after a transfer failure.
 Packet acknowledgements alone do not confirm that a file was stored or that the
 controller did not start it. Its combined filename preamble and
 command-aligned packets of at most 1,022 data bytes match one captured

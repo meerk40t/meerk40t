@@ -2,6 +2,7 @@
 
 import select
 import socket
+import time
 
 from meerk40t.kernel import Service
 
@@ -77,7 +78,7 @@ class UDPTransport(RuidaTransport):
             raise TransportError
 
     def read_controller_reply(self):
-        """Read a datagram only if it came from the configured controller."""
+        """Ignore other sources while keeping a bounded receive deadline."""
         if not self.is_open:
             raise TransportError("UDP transport is not open")
         try:
@@ -86,14 +87,22 @@ class UDPTransport(RuidaTransport):
                     socket.gethostbyname(self.send_address),
                     self.send_port,
                 )
-            data, address = self.socket.recvfrom(1024)
+            deadline = time.monotonic() + self._s_to
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TransportTimeout()
+                self.socket.settimeout(remaining)
+                data, address = self.socket.recvfrom(1024)
+                if address == self._reply_address:
+                    return data
+                self.dropped_packets += 1
         except socket.timeout as e:
             raise TransportTimeout from e
         except OSError as e:
             raise TransportError("Could not read the controller reply") from e
-        if address != self._reply_address:
-            raise TransportError("Unexpected UDP reply source")
-        return data
+        finally:
+            self.socket.settimeout(self._s_to)
 
     def has_pending_data(self):
         """Check for unread datagrams without consuming them."""

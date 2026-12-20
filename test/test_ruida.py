@@ -5,6 +5,38 @@ state = 0
 
 
 class TestRuida(unittest.TestCase):
+    def test_interface_change_waits_for_old_session_shutdown(self):
+        from meerk40t.ruida.rdjob import RDJob
+        from test import bootstrap
+
+        with patch("meerk40t.ruida.driver.RuidaController") as controller, patch(
+            "meerk40t.ruida.device.RuidaSession"
+        ) as session_factory:
+            controller.return_value.job = RDJob()
+            old = session_factory.return_value
+            old.interface = "usb"
+            old.connected = False
+            old.is_busy = False
+            old.shutdown.return_value = False
+            kernel = bootstrap.bootstrap(profile="MeerK40t_TEST_ruida_interface")
+            try:
+                kernel.console("service device start -i ruida 0\n")
+                device = kernel.device
+                device.interface = "udp"
+                device(".interface_update\n")
+                self.assertIs(device.active_session, old)
+                self.assertEqual(session_factory.call_count, 1)
+                controller.return_value.resume_monitor.assert_called()
+
+                replacement = Mock(interface="udp", connected=False, is_busy=False)
+                session_factory.return_value = replacement
+                old.shutdown.return_value = True
+                device(".interface_update\n")
+                self.assertIs(device.active_session, replacement)
+                self.assertEqual(session_factory.call_count, 2)
+            finally:
+                kernel()
+
     def test_device_uploads_plan_and_existing_rd_file(self):
         import tempfile
         from pathlib import Path
@@ -98,6 +130,35 @@ class TestRuida(unittest.TestCase):
 
                     with open(filename, "wb") as f:
                         f.write(b"existing file")
+
+                    real_tempfile = tempfile.NamedTemporaryFile
+
+                    class FailingWrite:
+                        def __init__(self, *args, **kwargs):
+                            self.file = real_tempfile(*args, **kwargs)
+
+                        def __enter__(self):
+                            self.file.__enter__()
+                            self.name = self.file.name
+                            return self
+
+                        def write(self, data):
+                            self.file.write(data[:1])
+                            raise OSError("disk full")
+
+                        def __exit__(self, *args):
+                            return self.file.__exit__(*args)
+
+                    with patch(
+                        "meerk40t.ruida.device.tempfile.NamedTemporaryFile",
+                        side_effect=FailingWrite,
+                    ):
+                        kernel.console(f'plan save_job "{filename}"\n')
+                    with open(filename, "rb") as f:
+                        self.assertEqual(f.read(), b"existing file")
+                    self.assertEqual(os.listdir(folder), ["export.rd"])
+                    self.assertTrue(any("Could not save" in str(m) for m in messages))
+
                     plan.append(("home",))
                     kernel.console(f'plan save_job "{filename}"\n')
                     with open(filename, "rb") as f:
@@ -552,6 +613,28 @@ class TestRuida(unittest.TestCase):
 
 
 class TestRuidaUploadSession(unittest.TestCase):
+    def test_shutdown_timeout_keeps_transport_and_marks_session_disconnected(self):
+        import threading
+
+        from meerk40t.ruida.ruidasession import RuidaSession
+
+        session = RuidaSession.__new__(RuidaSession)
+        session.service = Mock()
+        session.service._ = lambda message: message
+        session._upload_lock = threading.Lock()
+        session._handshake_thread = Mock()
+        session._handshake_thread.is_alive.return_value = True
+        session._is_shutdown = False
+        session._shutdown = False
+        session._responding = True
+        session.transport = Mock(connected=True)
+        try:
+            self.assertFalse(session.shutdown())
+            self.assertFalse(session.connected)
+            session.transport.close.assert_not_called()
+        finally:
+            session._handshake_thread = None
+
     def test_session_can_stop_before_swizzle_initialization(self):
         from meerk40t.ruida.ruidasession import RuidaSession
 
@@ -705,7 +788,7 @@ class TestRuidaUploadSession(unittest.TestCase):
 
     def test_udp_upload_reply_requires_controller_source(self):
         from meerk40t.ruida.rdjob import ACK
-        from meerk40t.ruida.ruidatransport import TransportError
+        from meerk40t.ruida.ruidatransport import TransportTimeout
         from meerk40t.ruida.udp_transport import UDPTransport
 
         service = Mock()
@@ -716,13 +799,28 @@ class TestRuidaUploadSession(unittest.TestCase):
         transport.socket = Mock()
         transport.socket.getsockname.return_value = ("127.0.0.1", 40200)
         try:
-            transport.socket.recvfrom.return_value = (ACK, ("192.0.2.1", 50200))
-            self.assertEqual(transport.read_controller_reply(), ACK)
-            for address in (("192.0.2.2", 50200), ("192.0.2.1", 50201)):
-                with self.subTest(address=address):
-                    transport.socket.recvfrom.return_value = (ACK, address)
-                    with self.assertRaises(TransportError):
-                        transport.read_controller_reply()
+            transport.socket.recvfrom.side_effect = [
+                (ACK, ("192.0.2.2", 50200)),
+                (ACK, ("192.0.2.1", 50201)),
+                (ACK, ("192.0.2.1", 50200)),
+            ]
+            with patch(
+                "meerk40t.ruida.udp_transport.time.monotonic",
+                side_effect=[0, 0, 0.1, 0.2],
+            ):
+                self.assertEqual(transport.read_controller_reply(), ACK)
+            self.assertEqual(transport.dropped_packets, 2)
+            self.assertEqual(transport.socket.settimeout.call_args[0], (0.25,))
+
+            transport.socket.recvfrom.side_effect = None
+            transport.socket.recvfrom.return_value = (ACK, ("192.0.2.2", 50200))
+            with patch(
+                "meerk40t.ruida.udp_transport.time.monotonic",
+                side_effect=[0, 0, 0.1, 0.25],
+            ):
+                with self.assertRaises(TransportTimeout):
+                    transport.read_controller_reply()
+            self.assertEqual(transport.dropped_packets, 4)
         finally:
             transport.close()
 
@@ -735,7 +833,11 @@ class TestRuidaUploadSession(unittest.TestCase):
             session.queue_connection_test("controller").result(timeout=2)
         self.assertEqual(transport.writes, [ENQ])
         session, transport, _ = self.make_session()
-        session.queue_connection_test("controller").result(timeout=2)
+        with patch.object(
+            transport, "read_controller_reply", wraps=transport.read_controller_reply
+        ) as read_reply:
+            session.queue_connection_test("controller").result(timeout=2)
+            read_reply.assert_called_once_with()
         self.assertEqual(transport.writes, [ENQ])
 
     def test_connection_test_does_not_send_while_controller_is_busy(self):
