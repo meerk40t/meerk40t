@@ -37,6 +37,7 @@ from meerk40t.gui.scene.sceneconst import HITCHAIN_HIT_AND_DELEGATE
 from meerk40t.gui.scene.widget import Widget
 from meerk40t.gui.wxutils import (
     StaticBoxSizer,
+    bind_linux_tooltip_refresh,
     create_menu_for_node,
     dip_size,
     get_gc_full_scale,
@@ -3198,13 +3199,15 @@ class RefAlign(wx.Dialog):
         sizer_buttons = wx.StdDialogButtonSizer()
         sizer_ref_align.Add(sizer_buttons, 0, wx.ALIGN_RIGHT | wx.ALL, 4)
 
-        self.button_OK = wxButton(self, wx.ID_OK, "")
+        self.button_OK = wx.Button(self, wx.ID_OK, "")
         self.button_OK.SetToolTip(_("Align and scale the elements"))
+        bind_linux_tooltip_refresh(self.button_OK)
         self.button_OK.SetDefault()
         sizer_buttons.AddButton(self.button_OK)
 
-        self.button_CANCEL = wxButton(self, wx.ID_CANCEL, "")
+        self.button_CANCEL = wx.Button(self, wx.ID_CANCEL, "")
         self.button_CANCEL.SetToolTip(_("Close without applying any changes"))
+        bind_linux_tooltip_refresh(self.button_CANCEL)
         sizer_buttons.AddButton(self.button_CANCEL)
 
         sizer_buttons.Realize()

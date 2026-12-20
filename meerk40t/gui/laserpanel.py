@@ -311,7 +311,7 @@ class LaserPanel(wx.Panel):
         self.button_start.SetBitmap(
             icons8_gas_industry.GetBitmap(
                 resize=self.icon_size,
-                color=wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT),
+                color=self.context.themes.get("start_fg"),
                 keepalpha=True,
                 force_darkmode=True,
             )
@@ -319,6 +319,9 @@ class LaserPanel(wx.Panel):
         self.button_start.SetBitmapFocus(
             icons8_gas_industry.GetBitmap(
                 resize=self.icon_size,
+                color=self.context.themes.get("start_fg_focus"),
+                keepalpha=True,
+                force_darkmode=True,
             )
         )
         self.button_start.SetBackgroundColour(self.context.themes.get("start_bg"))
@@ -349,6 +352,9 @@ class LaserPanel(wx.Panel):
         self.button_stop.SetBitmapFocus(
             icons8_emergency_stop_button.GetBitmap(
                 resize=self.icon_size,
+                color=self.context.themes.get("stop_fg_focus"),
+                keepalpha=True,
+                force_darkmode=True,
             )
         )
         self.button_stop.SetBackgroundColour(self.context.themes.get("stop_bg"))
@@ -373,7 +379,7 @@ class LaserPanel(wx.Panel):
             )
         )
         self.arm_toggle.SetForegroundColour(self.context.themes.get("arm_fg"))
-        self.arm_toggle.SetFocusColour(self.context.themes.get("stop_fg_focus"))
+        self.arm_toggle.SetFocusColour(self.context.themes.get("arm_fg_focus"))
         self.armed = False
         sizer_control_misc.Add(self.arm_toggle, 1, wx.EXPAND, 0)
 
@@ -935,6 +941,73 @@ class LaserPanel(wx.Panel):
         self.button_pause.SetForegroundColour(new_fg_color)
         self.button_pause.SetLabelText(new_caption)
 
+    def update_arm_button_colors(self):
+        active = self.context.root.laserpane_arm and self.armed
+        foreground = self.context.themes.get(
+            "arm_fg" if active else "arm_fg_inactive"
+        )
+        self.arm_toggle.SetForegroundColour(foreground)
+        self.arm_toggle.SetFocusColour(foreground)
+        icon = icon_open_door if active else icon_closed_door
+        self.arm_toggle.SetBitmap(
+            icon.GetBitmap(resize=self.icon_size, color=foreground)
+        )
+        self.arm_toggle.SetBitmapFocus(
+            icon.GetBitmap(resize=self.icon_size, color=foreground)
+        )
+
+    @signal_listener("theme")
+    @dispatch_to_main_thread
+    def on_theme_changed(self, origin, *args):
+        themes = self.context.themes
+        start_background = (
+            "start_bg"
+            if not self.context.root.laserpane_arm or self.armed
+            else "start_bg_inactive"
+        )
+        self.button_start.SetBackgroundColour(themes.get(start_background))
+        self.button_start.SetForegroundColour(themes.get("start_fg"))
+        self.button_start.SetFocusColour(themes.get("start_fg_focus"))
+        self.button_start.SetBitmap(
+            icons8_gas_industry.GetBitmap(
+                resize=self.icon_size,
+                color=themes.get("start_fg"),
+                keepalpha=True,
+                force_darkmode=True,
+            )
+        )
+        self.button_start.SetBitmapFocus(
+            icons8_gas_industry.GetBitmap(
+                resize=self.icon_size,
+                color=themes.get("start_fg_focus"),
+                keepalpha=True,
+                force_darkmode=True,
+            )
+        )
+        self.button_stop.SetBackgroundColour(themes.get("stop_bg"))
+        self.button_stop.SetForegroundColour(themes.get("stop_fg"))
+        self.button_stop.SetFocusColour(themes.get("stop_fg_focus"))
+        self.button_stop.SetBitmap(
+            icons8_emergency_stop_button.GetBitmap(
+                resize=self.icon_size,
+                color=themes.get("stop_fg"),
+                keepalpha=True,
+                force_darkmode=True,
+            )
+        )
+        self.button_stop.SetBitmapFocus(
+            icons8_emergency_stop_button.GetBitmap(
+                resize=self.icon_size,
+                color=themes.get("stop_fg_focus"),
+                keepalpha=True,
+                force_darkmode=True,
+            )
+        )
+        self.update_arm_button_colors()
+        self.set_pause_color()
+        self.rotary_indicator.SetBackgroundColour(themes.get("pause_bg"))
+        self.rotary_indicator.SetForegroundColour(themes.get("pause_fg"))
+
     @signal_listener("pause")
     @dispatch_to_main_thread
     def on_device_pause_toggle(self, origin, *args):
@@ -966,17 +1039,6 @@ class LaserPanel(wx.Panel):
                 self.button_start.SetBackgroundColour(
                     self.context.themes.get("start_bg")
                 )
-                self.arm_toggle.SetBitmap(
-                    icon_open_door.GetBitmap(
-                        resize=self.icon_size,
-                        color=self.context.themes.get("arm_fg"),
-                    )
-                )
-                self.arm_toggle.SetBitmapFocus(
-                    icon_open_door.GetBitmap(
-                        resize=self.icon_size,
-                    )
-                )
                 self.arm_toggle.SetLabel(_("Disarm"))
                 self.arm_toggle.SetToolTip(
                     _("Prevent the laser from accidentally executing")
@@ -991,17 +1053,6 @@ class LaserPanel(wx.Panel):
                     self.context.themes.get("start_bg_inactive")
                 )
                 self.button_start.Enable(False)
-                self.arm_toggle.SetBitmap(
-                    icon_closed_door.GetBitmap(
-                        resize=self.icon_size,
-                        color=self.context.themes.get("arm_fg"),
-                    )
-                )
-                self.arm_toggle.SetBitmapFocus(
-                    icon_closed_door.GetBitmap(
-                        resize=self.icon_size,
-                    )
-                )
                 self.arm_toggle.SetLabel(_("Arm"))
                 self.arm_toggle.SetToolTip(_("Arm the job for execution"))
                 ctxt._laser_may_run = False
@@ -1012,6 +1063,7 @@ class LaserPanel(wx.Panel):
             self.button_start.SetBackgroundColour(self.context.themes.get("start_bg"))
             self.button_start.Enable(True)
             ctxt._laser_may_run = True
+        self.update_arm_button_colors()
         self.context.signal("laser_armed", self.armed)
         self.context.signal("icons")
 

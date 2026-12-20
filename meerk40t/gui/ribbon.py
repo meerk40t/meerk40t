@@ -1677,12 +1677,29 @@ class Art:
         # 2 forced dark_mode
         if c_mode < COLOR_MODE_DEFAULT or c_mode > COLOR_MODE_DARK:
             c_mode = COLOR_MODE_DEFAULT
+        default_color_mode = c_mode == COLOR_MODE_DEFAULT
         if (
             c_mode == COLOR_MODE_DEFAULT
             and self.parent.context.themes.dark  # wx.SystemSettings().GetColour(wx.SYS_COLOUR_WINDOW)[0] < 127
         ):
             c_mode = COLOR_MODE_DARK  # dark mode
         self.color_mode = c_mode
+
+        if (
+            self.color_mode == COLOR_MODE_DEFAULT
+            and not self.parent.context.themes.dark
+        ):
+            themes = self.parent.context.themes
+            self.button_face = themes.get("button_bg")
+            self.ribbon_background = themes.get("win_bg")
+            self.text_color = themes.get("button_fg")
+            self.text_color_inactive = copy.copy(self.text_color).ChangeLightness(50)
+            self.text_color_disabled = wx.Colour(96, 96, 96)
+            self.black_color = themes.get("win_fg")
+            self.inactive_background = themes.get("inactive_bg")
+            self.inactive_text = themes.get("inactive_fg")
+            self.highlight = themes.get("highlight")
+            self.button_face_hover = copy.copy(self.highlight).ChangeLightness(150)
 
         if self.color_mode == COLOR_MODE_DARK:
             # This is rather crude, as a dark mode could also
@@ -1694,6 +1711,9 @@ class Art:
             self.text_color_disabled = wx.Colour("Light Grey")
             self.black_color = wx.WHITE
             self.inactive_background = wx.BLACK
+            if default_color_mode:
+                self.highlight = self.parent.context.themes.get("highlight")
+                self.button_face_hover = copy.copy(self.highlight).ChangeLightness(150)
             OS_NAME = platform.system()
             if OS_NAME == "Windows":
                 self.button_face_hover = wx.BLUE

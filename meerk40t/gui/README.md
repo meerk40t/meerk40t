@@ -12,3 +12,8 @@ stored within the broader kernel ecosystem.
 
 As a rule, the GUI should never be a requirement, and replacing the GUI should not be significantly harder than writing
 another GUI.
+
+The rich-text console retains up to 500,000 characters of recent output; older
+output is discarded. `scene color unsetbright` keeps the bright default palette
+across theme changes and restarts. Use `scene color unset` to restore defaults
+that follow the active theme.

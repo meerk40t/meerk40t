@@ -7,7 +7,15 @@ from meerk40t.device.gui.warningpanel import WarningPanel
 from meerk40t.gui.choicepropertypanel import ChoicePropertyPanel
 from meerk40t.gui.icons import icons8_administrative_tools
 from meerk40t.gui.mwindow import MWindow
-from meerk40t.gui.wxutils import ScrolledPanel, StaticBoxSizer, TextCtrl, dip_size
+from meerk40t.gui.wxutils import (
+    ScrolledPanel,
+    StaticBoxSizer,
+    TextCtrl,
+    apply_settings_surface_colors,
+    dip_size,
+    set_color_according_to_theme,
+    update_settings_tab_colors,
+)
 from meerk40t.kernel import signal_listener
 
 _ = wx.GetTranslation
@@ -112,6 +120,7 @@ class ConfigurationInterfacePanel(ScrolledPanel):
         sizer_interface.Add(sizer_interface_radio, 0, wx.EXPAND, 0)
 
         self.radio_usb = wx.RadioButton(self, wx.ID_ANY, _("USB"), style=wx.RB_GROUP)
+        set_color_according_to_theme(self.radio_usb, "preferences_bg", "win_fg")
         self.radio_usb.SetValue(1)
         self.radio_usb.SetToolTip(
             _(
@@ -121,6 +130,7 @@ class ConfigurationInterfacePanel(ScrolledPanel):
         sizer_interface_radio.Add(self.radio_usb, 1, wx.EXPAND, 0)
 
         self.radio_udp = wx.RadioButton(self, wx.ID_ANY, _("Networked"))
+        set_color_according_to_theme(self.radio_udp, "preferences_bg", "win_fg")
         self.radio_udp.SetToolTip(
             _(
                 "Select this to connect this instance of Meerk40t to another instance of Meerk40t running as a remote server."
@@ -213,10 +223,7 @@ class RuidaConfiguration(MWindow):
             | wx.aui.AUI_NB_TAB_MOVE,
         )
         self.window_context.themes.set_window_colors(self.notebook_main)
-        bg_std = self.window_context.themes.get("win_bg")
-        bg_active = self.window_context.themes.get("highlight")
-        self.notebook_main.GetArtProvider().SetColour(bg_std)
-        self.notebook_main.GetArtProvider().SetActiveColour(bg_active)
+        update_settings_tab_colors(self.notebook_main, self.window_context.themes)
 
         self.sizer.Add(self.notebook_main, 1, wx.EXPAND, 0)
 
@@ -283,6 +290,7 @@ class RuidaConfiguration(MWindow):
         newpanel.Reparent(self.notebook_main)
         self.notebook_main.AddPage(newpanel, _("Display Options"))
 
+        apply_settings_surface_colors(self, self.window_context.themes)
         self.Layout()
         for panel in self.panels:
             self.add_module_delegate(panel)
@@ -290,6 +298,10 @@ class RuidaConfiguration(MWindow):
     def window_close(self):
         for panel in self.panels:
             panel.pane_hide()
+
+    @signal_listener("theme")
+    def on_theme_changed(self, origin, *args):
+        update_settings_tab_colors(self.notebook_main, self.window_context.themes)
 
     def window_open(self):
         for panel in self.panels:

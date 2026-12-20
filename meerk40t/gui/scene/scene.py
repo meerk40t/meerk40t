@@ -806,7 +806,6 @@ class Scene(Module, Job):
                 dc.SetUserScale(-1, -1)
                 dc.SetLogicalOrigin(w, h)
             gc = wx.GraphicsContext.Create(dc)
-            gc.Size = dc.Size
             gc.SetFont(font, wx.BLACK)
             self._draw_scene_layers(gc, 0, LAYER_GENERIC_NODES)
             gc.Destroy()
@@ -835,7 +834,6 @@ class Scene(Module, Job):
                 dc.SetUserScale(-1, -1)
                 dc.SetLogicalOrigin(w, h)
             gc = wx.GraphicsContext.Create(dc)
-            gc.Size = dc.Size
             gc.SetFont(font, wx.BLACK)
             self._draw_scene_layers(gc, LAYER_GENERIC_NODES, LAYER_NONACTIVE_ELEMENTS)
             gc.Destroy()
@@ -861,7 +859,6 @@ class Scene(Module, Job):
                 dc.SetUserScale(-1, -1)
                 dc.SetLogicalOrigin(w, h)
             gc = wx.GraphicsContext.Create(dc)
-            gc.Size = dc.Size
             gc.SetFont(font, wx.BLACK)
             self._draw_scene_layers(gc, LAYER_NONACTIVE_ELEMENTS, LAYER_ACTIVE_ELEMENTS)
             gc.Destroy()
@@ -887,7 +884,6 @@ class Scene(Module, Job):
                 dc.SetUserScale(-1, -1)
                 dc.SetLogicalOrigin(w, h)
             gc = wx.GraphicsContext.Create(dc)
-            gc.Size = dc.Size
             gc.SetFont(font, wx.BLACK)
             self._draw_scene_layers(gc, LAYER_ACTIVE_ELEMENTS, LAYER_TOOLS)
             gc.Destroy()
@@ -912,7 +908,6 @@ class Scene(Module, Job):
             dc.SetLogicalOrigin(w, h)
         gc = wx.GraphicsContext.Create(dc)
         gc.dc = dc
-        gc.Size = dc.Size
         gc.SetFont(font, wx.BLACK)
         # Live scene layers (tools and above)
         self._draw_scene_layers(gc, LAYER_TOOLS, float('inf'))
