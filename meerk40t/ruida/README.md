@@ -11,6 +11,56 @@ correctly, Flip X must be enabled in the Ruida Configuration window.
 
 **NOTE:** Raster layers must be configured with an overscan of 0.
 
+**Experimental upload is not guaranteed to be upload-only.** On a networked
+Ruida device, the Laser-Control **Plan** tab's **Upload** button accepts either
+a selected prepared plan or an existing `.rd` file. Before confirming, disable
+laser emission and motion using manufacturer-approved safeguards, ensure the
+area is clear and the controller is idle, and choose an unused 1–9 character
+printable ASCII filename. Existing-file collision behavior is
+unknown and a file may be overwritten. Check the controller afterward; an
+acknowledgment does not prove that the file was stored correctly or that the
+job did not start.
+
+One manually supervised transfer of a LightBurn-created file to a KT332N
+appeared in the controller's file list while the controller remained idle. The
+application session, generated jobs, other controllers, and filename collisions
+remain unverified. The Ruida emulator normally spools received job commands
+even during a named transfer, so it must not be used to validate upload-only
+behavior with a real laser connected.
+
+For isolated tests, `RuidaEmulator(..., simulate_upload_only=True)` accepts
+named transfers into its in-memory `stored_files` dictionary and rejects
+other traffic without dispatching device commands. Its filename collision
+behavior is simulated and does not establish how a real controller behaves.
+
+The Job panel's **Export** action saves the selected plan as a swizzled `.rd`
+file without sending commands to the device. It supports cutcode plans and
+rejects other plan items and utility operations such as home; errors are
+reported in the Console. Export does not upload the file or verify controller
+behavior.
+
+The experimental UDP session transfer serializes all upload packets against
+other traffic, requires a known idle controller status, rejects unsynchronized
+conditions before sending,
+checks the UDP response source, and stops the session after a transfer failure.
+Packet acknowledgements alone do not confirm that a file was stored or that the
+controller did not start it. Its combined filename preamble and
+command-aligned packets of at most 1,022 data bytes match one captured
+LightBurn transfer; compatibility with other jobs and controllers is unverified.
+Progress and results appear in the Console. UDP replies are unsequenced and
+unauthenticated.
+
+In Ruida Configuration, select **Networked** and use **Test Connection** under
+UDP Settings to send an enquiry through the existing session. It waits for a
+UDP acknowledgment; it does not upload or start a job. Other normal session
+traffic may continue. The test's progress and result also appear in the Console.
+Test only when the laser is idle; a busy controller or
+pending data can make the result inconclusive. A timeout can also mean the
+connection is busy. UDP acknowledgments are unsequenced and do not authenticate
+the device or verify job upload. If the address has changed, wait until the
+laser is idle and switch to USB and back to Networked before testing, so the
+session reconnects to the new address.
+
 ## Untested
 Using `ruidacontrol` for example will make a socket connection to make the localhost appear as a ruida laser cutter. Any
 commands sent to it will be spooled and the resulting laser code will be sent to the locally configured active laser

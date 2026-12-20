@@ -11,11 +11,11 @@ from meerk40t.core.view import View
 from meerk40t.device.devicechoices import get_effect_choices, get_operation_choices
 from meerk40t.kernel import CommandSyntaxError, Service, signal_listener
 
-from ..core.laserjob import LaserJob
 from ..core.spoolers import Spooler
 from ..core.units import Length, uM_PER_INCH
 from ..device.mixins import Status
-from .driver import RuidaDriver
+from .driver import RuidaDriver, build_upload_job
+from .rdjob import decode_bytes, encode_bytes
 
 from .ruidasession import RuidaSession
 from .ruidatransport import TransportError
@@ -602,24 +602,51 @@ class RuidaDevice(Service, Status):
         )
         @self.console_command("save_job", help=_("save job export"), input_type="plan")
         def ruida_save(channel, _, filename, magic, data=None, **kwargs):
-            if filename is None:
+            if filename is None or data is None:
                 raise CommandSyntaxError
+            if magic == -1:
+                magic = self.magic
+            try:
+                job_data = build_upload_job(
+                    data.plan, magic=magic, interpolate=self.interpolate
+                )
+            except (TypeError, ValueError) as e:
+                channel(_("Could not export Ruida job: {error}").format(error=str(e)))
+                return
             try:
                 with open(filename, "wb") as f:
-                    if magic == -1:
-                        magic = self.magic
-                    driver = RuidaDriver(self)
-                    job = LaserJob(filename, list(data.plan), driver=driver)
-
-                    driver.controller.write = f.write
-                    driver.controller.job.set_magic(magic)
-
-                    driver.job_start(job)
-                    job.execute()
-                    driver.job_finish(job)
-
-            except (PermissionError, OSError):
+                    f.write(encode_bytes(job_data, magic=magic))
+            except OSError:
                 channel(_("Could not save: {filename}").format(filename=filename))
+
+    def upload_plan(self, filename, plan):
+        """Prepare a plan offline and queue an experimental named UDP upload."""
+        session = self.active_session
+        magic = self.magic
+        job_data = build_upload_job(
+            plan, magic=magic, interpolate=self.interpolate
+        )
+        return self._upload_data(filename, job_data, session, magic)
+
+    def upload_file(self, filename, pathname):
+        """Queue a swizzled RD file for an experimental named UDP upload."""
+        session = self.active_session
+        magic = self.magic
+        with open(pathname, "rb") as stream:
+            job_data = decode_bytes(stream.read(), magic=magic)
+        return self._upload_data(filename, job_data, session, magic)
+
+    def _upload_data(self, filename, job_data, session, magic):
+        if (
+            self.interface != "udp"
+            or session is None
+            or self.active_session is not session
+            or self.kernel.device is not self
+        ):
+            raise TransportError("Named uploads require an active UDP session")
+        if self.magic != magic:
+            raise TransportError("Ruida encoding changed while preparing the upload")
+        return session._queue_named_upload(filename, job_data)
 
     @property
     def safe_label(self):
