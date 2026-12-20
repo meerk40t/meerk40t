@@ -7,6 +7,7 @@ from meerk40t.core.units import UNITS_PER_uM
 from meerk40t.svgelements import Color
 from meerk40t.core.cutcode.linecut import LineCut
 from meerk40t.core.cutcode.rastercut import RasterCut
+from meerk40t.core.cutcode.waitcut import WaitCut
 
 from .exceptions import RuidaCommandError
 
@@ -1411,6 +1412,8 @@ class RDJob:
         min_x = float("inf")
         min_y = float("inf")
         for item in layer:
+            if isinstance(item, WaitCut):
+                continue
             if isinstance(item, RasterCut):
                 nx = item.offset_x
                 mx = nx + item.image.width * 100
@@ -1435,6 +1438,8 @@ class RDJob:
             if ny < min_y:
                 min_y = ny
 
+        if min_x == float("inf") and all(isinstance(item, WaitCut) for item in layer):
+            return 0, 0, 0, 0
         return min_x, min_y, max_x, max_y
 
     def write_header(self, data):

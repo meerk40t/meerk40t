@@ -48,6 +48,7 @@ class RuidaController:
         self._job_lock = threading.Lock() # To allow running a job.
         self._job_lock.acquire() # Hold threads until told to start.
         self._upload_waiting_for_idle = False
+        self._upload_recovery_required = False
         self._status_thread = threading.Thread(
             target=self._status_monitor, daemon=True)
         self._status_thread.start()

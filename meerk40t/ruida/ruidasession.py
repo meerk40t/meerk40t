@@ -212,6 +212,8 @@ class RuidaSession:
                 raise TransportError(
                     "Another Ruida transfer or connection test is pending"
                 )
+            if self.service.driver.controller._upload_recovery_required:
+                raise TransportError("Recover the failed Ruida upload first")
             if self.service.driver.controller.job.magic != self.service.magic:
                 raise TransportError("Ruida encoding is not synchronized")
             request = _NamedUpload(
@@ -398,6 +400,7 @@ class RuidaSession:
                 or not self.service.spooler.is_idle
                 or self.service.spooler.queue
                 or controller._send_thread is not None
+                or controller._upload_recovery_required
                 or controller.machine_status is None
                 or not controller._idle
             ):
@@ -428,9 +431,11 @@ class RuidaSession:
             if sent:
                 with self._upload_lock:
                     self._shutdown = True
+                    controller._upload_recovery_required = True
                 self._responding = False
                 message = self.service._(
-                    "Upload failed; controller transfer state is unknown."
+                    "Upload failed; controller state is unknown. Check the controller "
+                    "and clear queued jobs before using the ruida_recover command."
                 )
                 self.service.signal("warning", "Ruida", message)
                 self.events(message)
@@ -447,6 +452,8 @@ class RuidaSession:
             if not completed and failure is None:
                 with self._upload_lock:
                     self._shutdown = True
+                    if sent:
+                        controller._upload_recovery_required = True
                 self._responding = False
                 failure = TransportError(
                     "Ruida upload failed unexpectedly; session stopped"
@@ -497,6 +504,8 @@ class RuidaSession:
             if self._pending_uploads:
                 return True
             controller = self.service.driver.controller
+            if controller._upload_recovery_required:
+                return True
             if not controller._upload_waiting_for_idle:
                 return False
             status = controller.machine_status

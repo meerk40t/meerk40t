@@ -398,6 +398,9 @@ class RuidaDevice(Service, Status):
             help=_("Updates interface state for the device."),
         )
         def interface_update(command, channel, _, data=None, **kwargs):
+            if self.driver.controller._upload_recovery_required:
+                channel(_("Clear queued jobs and use ruida_recover to reconnect."))
+                return
             try:
                 if (
                     self.active_session is not None
@@ -413,15 +416,46 @@ class RuidaDevice(Service, Status):
                     self.active_session = None
 
                 if self.active_session is None:  # Start or restart.
-                    self.active_session = RuidaSession(self)
-                    self.driver.controller.write = self.active_session.write
-                    _swizzle = self.driver.controller.job.swizzle
-                    _unswizzle = self.driver.controller.job.unswizzle
-                    self.active_session.set_swizzles(_swizzle, _unswizzle)
-                    self.active_session.open()
+                    self._start_session()
                     self.driver.controller.resume_monitor()
             except AttributeError as e:
                 channel(e)
+
+        @self.console_command(
+            "ruida_recover",
+            help=_("Reconnect after a failed upload once the controller is safe."),
+        )
+        def ruida_recover(command, channel, _, data=None, **kwargs):
+            controller = self.driver.controller
+            session = self.active_session
+            if not controller._upload_recovery_required:
+                channel(_("No failed Ruida upload requires recovery."))
+                return
+            if session is None or self.interface != "udp":
+                channel(_("Select the networked Ruida interface before recovery."))
+                return
+            controller.pause_monitor()
+            try:
+                if not session.shutdown():
+                    channel(_("Ruida session is still stopping; retry recovery."))
+                    return
+                with self.spooler._lock:
+                    if self.spooler.queue or controller._send_thread is not None:
+                        channel(_("Clear queued jobs before Ruida recovery."))
+                        return
+                    if self.active_session is not session:
+                        channel(_("Ruida session changed; retry recovery."))
+                        return
+                    controller._upload_waiting_for_idle = True
+                    controller.machine_status = None
+                    controller._idle = False
+                    self._start_session()
+                    controller._upload_recovery_required = False
+                channel(
+                    _("Ruida is reconnecting; spooling remains held until idle status.")
+                )
+            finally:
+                controller.resume_monitor()
 
         @self.console_command(("estop", "abort"), help=_("Abort Job"))
         def pipe_abort(command, channel, _, data=None, **kwargs):
@@ -639,6 +673,15 @@ class RuidaDevice(Service, Status):
                         os.unlink(temporary)
             except OSError:
                 channel(_("Could not save: {filename}").format(filename=filename))
+
+    def _start_session(self):
+        self.active_session = RuidaSession(self)
+        controller = self.driver.controller
+        controller.write = self.active_session.write
+        self.active_session.set_swizzles(
+            controller.job.swizzle, controller.job.unswizzle
+        )
+        self.active_session.open()
 
     def upload_plan(self, filename, plan):
         """Prepare a plan offline and queue an experimental named UDP upload."""

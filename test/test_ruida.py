@@ -5,7 +5,7 @@ state = 0
 
 
 class TestRuida(unittest.TestCase):
-    def test_interface_change_waits_for_old_session_shutdown(self):
+    def test_interface_shutdown_and_upload_recovery(self):
         from meerk40t.ruida.rdjob import RDJob
         from test import bootstrap
 
@@ -13,6 +13,7 @@ class TestRuida(unittest.TestCase):
             "meerk40t.ruida.device.RuidaSession"
         ) as session_factory:
             controller.return_value.job = RDJob()
+            controller.return_value._upload_recovery_required = False
             old = session_factory.return_value
             old.interface = "usb"
             old.connected = False
@@ -34,6 +35,33 @@ class TestRuida(unittest.TestCase):
                 device(".interface_update\n")
                 self.assertIs(device.active_session, replacement)
                 self.assertEqual(session_factory.call_count, 2)
+
+                control = controller.return_value
+                control._upload_recovery_required = True
+                device.interface = "usb"
+                device(".interface_update\n")
+                self.assertIs(device.active_session, replacement)
+                device.interface = "udp"
+                replacement.shutdown.return_value = True
+                with device.spooler._lock:
+                    device.spooler.queue.append(Mock(priority=0, enabled=True))
+                device("ruida_recover\n")
+                self.assertIs(device.active_session, replacement)
+                self.assertTrue(control._upload_recovery_required)
+                with device.spooler._lock:
+                    device.spooler.queue.clear()
+                next_session = Mock(interface="udp", connected=False, is_busy=False)
+                session_factory.return_value = next_session
+                control._send_thread = None
+                replacement.shutdown.return_value = False
+                device("ruida_recover\n")
+                self.assertIs(device.active_session, replacement)
+                replacement.shutdown.return_value = True
+                device("ruida_recover\n")
+                self.assertIs(device.active_session, next_session)
+                self.assertFalse(control._upload_recovery_required)
+                self.assertTrue(control._upload_waiting_for_idle)
+                self.assertIsNone(control.machine_status)
             finally:
                 kernel()
 
@@ -98,6 +126,7 @@ class TestRuida(unittest.TestCase):
             "meerk40t.ruida.device.RuidaSession"
         ) as session:
             controller.return_value.job = RDJob()
+            controller.return_value._upload_recovery_required = False
             session.return_value.interface = "usb"
             session.return_value.connected = False
             session.return_value.is_busy = False
@@ -192,6 +221,7 @@ class TestRuida(unittest.TestCase):
             "meerk40t.ruida.device.RuidaSession"
         ) as session:
             controller.return_value.job = RDJob()
+            controller.return_value._upload_recovery_required = False
             session.return_value.interface = "usb"
             session.return_value.connected = False
             session.return_value.is_busy = False
@@ -336,6 +366,49 @@ class TestRuida(unittest.TestCase):
         )
         self.assertEqual(settings, {"speed": 10, "power": 100, "part": 9})
         self.assertEqual(other_settings, {"speed": 15, "power": 200})
+
+    def test_upload_encoding_wait_dwell_and_subclass(self):
+        from meerk40t.core.cutcode.cutcode import CutCode
+        from meerk40t.core.cutcode.dwellcut import DwellCut
+        from meerk40t.core.cutcode.linecut import LineCut
+        from meerk40t.core.cutcode.waitcut import WaitCut
+        from meerk40t.ruida.driver import build_upload_job
+        from meerk40t.ruida.rdjob import (
+            ADD_DELAY,
+            LASER_INTERVAL,
+            MAX_POWER_1,
+            RDJob,
+            encode_power,
+            encode_time,
+            parse_commands,
+        )
+
+        class CustomLine(LineCut):
+            pass
+
+        settings = {"speed": 10, "power": 100}
+        line = CustomLine((100, 100), (200, 200), settings=settings)
+        wait = WaitCut(250)
+        dwell = DwellCut((300, 300), 50, settings=settings)
+        job = RDJob()
+        self.assertEqual(job._calculate_layer_bounds([line, wait]), (100, 100, 200, 200))
+        self.assertEqual(job._calculate_layer_bounds([wait]), (0, 0, 0, 0))
+        with patch.object(RDJob, "jump", autospec=True, side_effect=RDJob.jump) as jump:
+            commands = list(
+                parse_commands(
+                    build_upload_job(
+                        CutCode([line, wait, dwell]), magic=0x88, interpolate=5
+                    )
+                )
+            )
+        self.assertEqual(jump.call_count, 2)
+        self.assertEqual(jump.call_args_list[1][0][1:3], (300, 300))
+        interval = commands.index(LASER_INTERVAL + encode_time(50))
+        self.assertLess(commands.index(ADD_DELAY + encode_time(250)), interval)
+        self.assertIn(MAX_POWER_1 + encode_power(10), commands[:interval])
+        wait_only = build_upload_job(CutCode([wait]), magic=0x88, interpolate=5)
+        self.assertIn(ADD_DELAY + encode_time(250), list(parse_commands(wait_only)))
+        self.assertEqual(settings, {"speed": 10, "power": 100})
 
     def test_upload_encoding_raster_does_not_change_source_image(self):
         from PIL import Image
@@ -728,6 +801,7 @@ class TestRuidaUploadSession(unittest.TestCase):
         service.driver.controller._job_lock = threading.Lock()
         service.driver.controller._send_thread = None
         service.driver.controller._upload_waiting_for_idle = False
+        service.driver.controller._upload_recovery_required = False
         service.driver.controller.job.magic = 0x88
         service.driver.controller.machine_status = 0
         service.driver.controller._idle = True
@@ -1032,6 +1106,10 @@ class TestRuidaUploadSession(unittest.TestCase):
         with self.assertRaises(TransportError):
             session._queue_named_upload("TEST", END_OF_FILE).result(timeout=2)
         self.assertEqual(transport.writes, [])
+        service.spooler.queue = []
+        service.driver.controller._upload_recovery_required = True
+        with self.assertRaises(TransportError):
+            session._queue_named_upload("TEST", END_OF_FILE)
 
     def test_post_upload_spool_hold_survives_session_replacement(self):
         import threading
@@ -1061,6 +1139,9 @@ class TestRuidaUploadSession(unittest.TestCase):
         self.assertTrue(RuidaDriver.hold_work(driver, 0))
         controller.machine_status = 0
         controller._idle = True
+        controller._upload_recovery_required = True
+        self.assertTrue(RuidaDriver.hold_work(driver, 0))
+        controller._upload_recovery_required = False
         self.assertFalse(RuidaDriver.hold_work(driver, 0))
 
     def test_queued_spooler_job_waits_for_post_upload_idle(self):
@@ -1330,6 +1411,7 @@ class TestRuidaUploadSession(unittest.TestCase):
                 session._handshake_thread.join(2)
                 self.assertFalse(session.connected)
                 self.assertTrue(session.upload_blocks_spooling)
+                self.assertTrue(service.driver.controller._upload_recovery_required)
                 self.assertEqual(transport.writes, chunks[: index + 1])
                 self.assertTrue(service.signal.called)
                 with self.assertRaises(ConnectionError):

@@ -1286,7 +1286,10 @@ class JobPanel(wx.Panel):
     def on_spool_plan(self, event):
         if self._upload_blocks_spooling(self.context.device):
             wx.MessageBox(
-                _("Wait for the upload to finish and the controller to report idle."),
+                _(
+                    "Wait for the upload to finish and the controller to report idle. "
+                    "If upload failed, check the Console for recovery instructions."
+                ),
                 _("Spool Plan"),
                 wx.OK | wx.ICON_WARNING,
             )

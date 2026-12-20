@@ -62,9 +62,9 @@ def build_upload_job(plan, *, magic, interpolate):
         cuts.extend(item.flat())
     if not cuts:
         raise ValueError("Cannot encode an empty CutCode")
-    supported = (LineCut, QuadCut, CubicCut, RasterCut, PlotCut)
+    supported = (LineCut, QuadCut, CubicCut, RasterCut, PlotCut, WaitCut, DwellCut)
     for cut in cuts:
-        if type(cut) not in supported:
+        if not isinstance(cut, supported):
             raise ValueError(f"Unsupported upload operation: {type(cut).__name__}")
 
     settings_copies = {}
@@ -180,7 +180,10 @@ class RuidaDriver(Parameters):
         """
         session = getattr(self.service, "active_session", None)
         if session is None:
-            blocked = getattr(self.controller, "_upload_waiting_for_idle", False)
+            blocked = (
+                getattr(self.controller, "_upload_waiting_for_idle", False)
+                or getattr(self.controller, "_upload_recovery_required", False)
+            )
         else:
             blocked = session.upload_blocks_spooling
         if blocked:
@@ -274,12 +277,13 @@ class RuidaDriver(Parameters):
                 if current_settings is not last_settings:
                     self.controller.job.write_settings(current_settings, _raster)
                     last_settings = current_settings
-            x = self.native_x
-            y = self.native_y
-            start_x, start_y = q.start
-            if x != start_x or y != start_y or first:
-                first = False
-                self._move(start_x, start_y, cut=False)
+            if not isinstance(q, WaitCut):
+                x = self.native_x
+                y = self.native_y
+                start_x, start_y = q.start
+                if x != start_x or y != start_y or first:
+                    first = False
+                    self._move(start_x, start_y, cut=False)
             if self.on_value != 1.0:
                 self.power_dirty = True
             self.on_value = 1.0
