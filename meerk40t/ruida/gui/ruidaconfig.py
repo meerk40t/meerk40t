@@ -7,11 +7,11 @@ from meerk40t.device.gui.defaultactions import DefaultActionPanel
 from meerk40t.device.gui.effectspanel import EffectsPanel
 from meerk40t.device.gui.formatterpanel import FormatterPanel
 from meerk40t.device.gui.warningpanel import WarningPanel
+from meerk40t.gui import wxutils
 from meerk40t.gui.choicepropertypanel import ChoicePropertyPanel
 from meerk40t.gui.icons import icons8_administrative_tools
 from meerk40t.gui.mwindow import MWindow
 from meerk40t.gui.wxutils import ScrolledPanel, StaticBoxSizer, TextCtrl, dip_size
-from meerk40t.gui.wxutils import wxButton, wxStaticText
 from meerk40t.kernel import signal_listener
 from meerk40t.ruida.ruidatransport import TransportError, TransportTimeout
 
@@ -39,11 +39,11 @@ class ConfigurationUdp(wx.Panel):
         self.text_address.SetToolTip(_("IP/hostname of the server computer"))
         h_sizer_y1.Add(self.text_address, 1, wx.EXPAND, 0)
 
-        self.button_test = wxButton(self, wx.ID_ANY, _("Test Connection"))
+        self.button_test = wxutils.wxButton(self, wx.ID_ANY, _("Test Connection"))
         self.button_test.SetToolTip(
             _("Send a UDP enquiry using the active Ruida connection.")
         )
-        self.label_test_result = wxStaticText(self, wx.ID_ANY, "")
+        self.label_test_result = wxutils.wxStaticText(self, wx.ID_ANY, "")
 
         sizer_main = wx.BoxSizer(wx.VERTICAL)
         sizer_main.Add(sizer_13, 0, wx.EXPAND, 0)
