@@ -95,6 +95,8 @@ class TestRuidaUploadUI(unittest.TestCase):
                 ):
                     self.panel.on_upload(None)
                     self.assertTrue(self.panel._upload_in_progress)
+                    self.assertFalse(self.panel.btn_spool.IsEnabled())
+                    self.panel.on_spool_plan(None)
                     self.assertEqual(len(self.workers), 1)
                     self.workers.pop()()
                 self.assertFalse(self.panel._upload_in_progress)
@@ -188,3 +190,21 @@ class TestRuidaUploadUI(unittest.TestCase):
         self.context.device = SimpleNamespace(interface="usb")
         self.panel.on_selection(None)
         self.assertFalse(self.panel.btn_upload.IsShown())
+
+    def test_spooling_stays_disabled_until_upload_status_is_idle(self):
+        self.assertTrue(self.panel.btn_spool.IsEnabled())
+        self.device.active_session.upload_blocks_spooling = True
+        self.panel.on_selection(None)
+        self.assertFalse(self.panel.btn_spool.IsEnabled())
+        with patch.object(self.laserpanel.wx, "MessageBox") as message:
+            self.panel.on_spool_plan(None)
+        self.assertIn("report idle", message.call_args[0][0])
+        self.device.active_session.upload_blocks_spooling = False
+        self.panel.on_upload_status_changed("/")
+        self.assertTrue(self.panel.btn_spool.IsEnabled())
+        self.device.active_session = None
+        self.device.driver = SimpleNamespace(
+            controller=SimpleNamespace(_upload_waiting_for_idle=True)
+        )
+        self.panel.on_selection(None)
+        self.assertFalse(self.panel.btn_spool.IsEnabled())

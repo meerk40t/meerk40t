@@ -1272,9 +1272,25 @@ class JobPanel(wx.Panel):
         self.btn_upload.Enable(can_upload and not self._upload_in_progress)
         self.btn_update.Enable(can_update)
         self.btn_export.Enable(can_export)
-        self.btn_spool.Enable(has_content)
+        self.btn_spool.Enable(has_content and not self._upload_blocks_spooling(device))
+
+    def _upload_blocks_spooling(self, device):
+        if self._upload_in_progress:
+            return True
+        session = getattr(device, "active_session", None)
+        if session is not None:
+            return getattr(session, "upload_blocks_spooling", False)
+        controller = getattr(getattr(device, "driver", None), "controller", None)
+        return getattr(controller, "_upload_waiting_for_idle", False)
 
     def on_spool_plan(self, event):
+        if self._upload_blocks_spooling(self.context.device):
+            wx.MessageBox(
+                _("Wait for the upload to finish and the controller to report idle."),
+                _("Spool Plan"),
+                wx.OK | wx.ICON_WARNING,
+            )
+            return
         if self.list_plan.GetFirstSelected() == -1:
             return
         plan_name = self.list_plan.GetItemText(self.list_plan.GetFirstSelected(), 1)
@@ -1539,6 +1555,11 @@ class JobPanel(wx.Panel):
     @signal_listener("activate;device")
     @dispatch_to_main_thread
     def on_upload_device_changed(self, origin, *message):
+        self.on_selection(None)
+
+    @signal_listener("pipe;usb_status")
+    @dispatch_to_main_thread
+    def on_upload_status_changed(self, origin, *message):
         self.on_selection(None)
 
     def on_hold(self, event):

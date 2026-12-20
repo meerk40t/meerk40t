@@ -178,6 +178,13 @@ class RuidaDriver(Parameters):
 
         @return:
         """
+        session = getattr(self.service, "active_session", None)
+        if session is None:
+            blocked = getattr(self.controller, "_upload_waiting_for_idle", False)
+        else:
+            blocked = session.upload_blocks_spooling
+        if blocked:
+            return True
         return priority <= 0 and self.paused
 
     def get(self, key, default=None):

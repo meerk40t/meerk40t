@@ -641,8 +641,10 @@ class TestRuidaUploadSession(unittest.TestCase):
         service.magic = 0x88
         service._ = lambda message: message
         service.spooler.is_idle = True
+        service.spooler.queue = []
         service.driver.controller._job_lock = threading.Lock()
         service.driver.controller._send_thread = None
+        service.driver.controller._upload_waiting_for_idle = False
         service.driver.controller.job.magic = 0x88
         service.driver.controller.machine_status = 0
         service.driver.controller._idle = True
@@ -739,7 +741,7 @@ class TestRuidaUploadSession(unittest.TestCase):
     def test_connection_test_does_not_send_while_controller_is_busy(self):
         from meerk40t.ruida.ruidatransport import TransportError
 
-        for reason in ("spooler", "controller", "job_lock"):
+        for reason in ("spooler", "controller", "unknown", "job_lock"):
             with self.subTest(reason=reason):
                 session, transport, service = self.make_session()
                 lock = service.driver.controller._job_lock
@@ -747,6 +749,8 @@ class TestRuidaUploadSession(unittest.TestCase):
                     service.spooler.is_idle = False
                 elif reason == "controller":
                     service.driver.controller._idle = False
+                elif reason == "unknown":
+                    service.driver.controller.machine_status = None
                 else:
                     lock.acquire()
                 try:
@@ -756,6 +760,52 @@ class TestRuidaUploadSession(unittest.TestCase):
                 finally:
                     if reason == "job_lock":
                         lock.release()
+
+    def test_request_registration_precedes_enqueue_and_rolls_back_on_full(self):
+        import queue
+
+        from meerk40t.ruida.rdjob import END_OF_FILE
+        from meerk40t.ruida.ruidatransport import TransportError
+
+        session, _, _ = self.make_session()
+        for upload in (False, True):
+            with self.subTest(upload=upload):
+                pending = (
+                    session._pending_uploads
+                    if upload
+                    else session._pending_connection_tests
+                )
+
+                def reject(request):
+                    self.assertIn(request.future, pending)
+                    raise queue.Full
+
+                with patch.object(session.send_q, "put_nowait", side_effect=reject):
+                    with self.assertRaises(TransportError):
+                        if upload:
+                            session._queue_named_upload("TEST", END_OF_FILE)
+                        else:
+                            session.queue_connection_test("controller")
+                self.assertFalse(pending)
+
+    def test_connection_test_finishes_after_pending_cleanup(self):
+        import threading
+
+        session, transport, _ = self.make_session(blocked_packet=b"\xce")
+        result = session.queue_connection_test("controller")
+        self.assertTrue(transport.blocked.wait(2))
+        observed = []
+        callback_done = threading.Event()
+
+        def on_complete(future):
+            observed.append(future in session._pending_connection_tests)
+            callback_done.set()
+
+        result.add_done_callback(on_complete)
+        transport.release.set()
+        result.result(timeout=2)
+        self.assertTrue(callback_done.wait(2))
+        self.assertEqual(observed, [False])
 
     def test_connection_test_is_serialized_with_session_traffic(self):
         from meerk40t.ruida.rdjob import ENQ
@@ -843,6 +893,125 @@ class TestRuidaUploadSession(unittest.TestCase):
                 finally:
                     if reason == "job_lock":
                         lock.release()
+
+    def test_spooling_waits_for_fresh_idle_status_after_upload(self):
+        from types import SimpleNamespace
+
+        from meerk40t.ruida.driver import RuidaDriver
+        from meerk40t.ruida.rdjob import END_OF_FILE, MACHINE_STATUS_JOB_RUNNING
+
+        session, transport, service = self.make_session(
+            blocked_packet=b"\xe8\x02\xe7\x01TEST\x00"
+        )
+        driver = SimpleNamespace(service=service, paused=False)
+        result = session._queue_named_upload("TEST", END_OF_FILE)
+        self.assertTrue(transport.blocked.wait(2))
+        self.assertTrue(RuidaDriver.hold_work(driver, 0))
+        self.assertTrue(RuidaDriver.hold_work(driver, 1))
+        transport.release.set()
+        result.result(timeout=2)
+        controller = service.driver.controller
+        self.assertIsNone(controller.machine_status)
+        self.assertTrue(RuidaDriver.hold_work(driver, 0))
+
+        controller.machine_status = MACHINE_STATUS_JOB_RUNNING
+        controller._idle = False
+        self.assertTrue(RuidaDriver.hold_work(driver, 0))
+        controller.machine_status = 0
+        controller._idle = True
+        self.assertFalse(RuidaDriver.hold_work(driver, 0))
+
+    def test_upload_rejects_queued_low_priority_work(self):
+        from meerk40t.ruida.rdjob import END_OF_FILE
+        from meerk40t.ruida.ruidatransport import TransportError
+
+        session, transport, service = self.make_session()
+        service.spooler.queue = [object()]
+        with self.assertRaises(TransportError):
+            session._queue_named_upload("TEST", END_OF_FILE).result(timeout=2)
+        self.assertEqual(transport.writes, [])
+
+    def test_post_upload_spool_hold_survives_session_replacement(self):
+        import threading
+        from types import SimpleNamespace
+
+        from meerk40t.ruida.driver import RuidaDriver
+        from meerk40t.ruida.rdjob import END_OF_FILE
+        from meerk40t.ruida.ruidasession import RuidaSession
+
+        session, _, service = self.make_session()
+        session._queue_named_upload("TEST", END_OF_FILE).result(timeout=2)
+        controller = service.driver.controller
+        driver = SimpleNamespace(service=service, controller=controller, paused=False)
+        service.active_session = None
+        self.assertTrue(RuidaDriver.hold_work(driver, 0))
+
+        class ReplacementSession:
+            upload_blocks_spooling = RuidaSession.upload_blocks_spooling
+
+        replacement = ReplacementSession()
+        replacement._upload_lock = threading.Lock()
+        replacement._pending_uploads = set()
+        replacement._shutdown = False
+        replacement.connected = True
+        replacement.service = service
+        service.active_session = replacement
+        self.assertTrue(RuidaDriver.hold_work(driver, 0))
+        controller.machine_status = 0
+        controller._idle = True
+        self.assertFalse(RuidaDriver.hold_work(driver, 0))
+
+    def test_queued_spooler_job_waits_for_post_upload_idle(self):
+        import threading
+        from types import SimpleNamespace
+
+        from meerk40t.core.spoolers import Spooler
+        from meerk40t.ruida.driver import RuidaDriver
+        from meerk40t.ruida.rdjob import END_OF_FILE, MACHINE_STATUS_JOB_RUNNING
+
+        session, transport, service = self.make_session(
+            blocked_packet=b"\xe8\x02\xe7\x01TEST\x00"
+        )
+        service.kernel.is_shutdown = False
+        driver = SimpleNamespace(service=service, paused=False)
+        held = threading.Event()
+        executed = threading.Event()
+
+        def hold_work(priority):
+            held_now = RuidaDriver.hold_work(driver, priority)
+            if held_now:
+                held.set()
+            return held_now
+
+        driver.hold_work = hold_work
+        spooler = Spooler(service, driver=driver)
+        service.spooler = spooler
+        upload = session._queue_named_upload("TEST", END_OF_FILE)
+        self.assertTrue(transport.blocked.wait(2))
+        worker = threading.Thread(target=spooler.run, daemon=True)
+        worker.start()
+        self.addCleanup(worker.join, 2)
+        self.addCleanup(spooler.shutdown)
+        job = Mock(priority=0, enabled=True, status="Queued")
+        job.execute.side_effect = lambda driver: executed.set() or True
+        spooler.send(job)
+        self.assertTrue(held.wait(2))
+        self.assertFalse(executed.is_set())
+
+        transport.release.set()
+        upload.result(timeout=2)
+        held.clear()
+        self.assertTrue(held.wait(2))
+        self.assertFalse(executed.is_set())
+        controller = service.driver.controller
+        controller.machine_status = MACHINE_STATUS_JOB_RUNNING
+        controller._idle = False
+        held.clear()
+        self.assertTrue(held.wait(2))
+        self.assertFalse(executed.is_set())
+        controller.machine_status = 0
+        controller._idle = True
+        self.assertTrue(executed.wait(2))
 
     def test_upload_rejects_address_changes_before_sending(self):
         from meerk40t.ruida.rdjob import END_OF_FILE
@@ -1058,6 +1227,7 @@ class TestRuidaUploadSession(unittest.TestCase):
                     result.result(timeout=2)
                 session._handshake_thread.join(2)
                 self.assertFalse(session.connected)
+                self.assertTrue(session.upload_blocks_spooling)
                 self.assertEqual(transport.writes, chunks[: index + 1])
                 self.assertTrue(service.signal.called)
                 with self.assertRaises(ConnectionError):
@@ -1111,6 +1281,27 @@ class TestRuidaUploadSession(unittest.TestCase):
         with self.assertRaises(TransportError):
             result.result(timeout=2)
         self.assertEqual(transport.writes, [b"\xce"])
+
+    def test_shutdown_accepts_cancelled_pending_requests(self):
+        import threading
+        import time
+
+        session, transport, _ = self.make_session(blocked_packet=b"\x01")
+        session.write(b"\x01")
+        self.assertTrue(transport.blocked.wait(2))
+        result = session.queue_connection_test("controller")
+        self.assertTrue(result.cancel())
+        shutdown = threading.Thread(target=session.shutdown)
+        shutdown.start()
+        deadline = time.monotonic() + 2
+        while not session._shutdown and time.monotonic() < deadline:
+            time.sleep(0.001)
+        self.assertTrue(session._shutdown)
+        transport.release.set()
+        shutdown.join(2)
+        self.assertFalse(shutdown.is_alive())
+        self.assertTrue(result.cancelled())
+        self.assertTrue(session._is_shutdown)
 
     def test_invalid_upload_is_not_queued(self):
         from meerk40t.ruida.rdjob import END_OF_FILE

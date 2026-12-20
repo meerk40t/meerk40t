@@ -128,6 +128,7 @@ class TestRuidaConnectionUI(unittest.TestCase):
         from meerk40t.gui.consolepanel import ConsolePanel
 
         kernel = Kernel("ConsoleTest", "1", "ConsoleTest", ignore_settings=True)
+        self.addCleanup(kernel)
         context = SimpleNamespace(
             themes=self.themes,
             kernel=SimpleNamespace(match=lambda pattern: []),

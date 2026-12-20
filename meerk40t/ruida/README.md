@@ -48,14 +48,17 @@ controller did not start it. Its combined filename preamble and
 command-aligned packets of at most 1,022 data bytes match one captured
 LightBurn transfer; compatibility with other jobs and controllers is unverified.
 Progress and results appear in the Console. UDP replies are unsequenced and
-unauthenticated.
+unauthenticated. Spooling is held during an upload and afterward until a new
+controller status reports idle. An idle report still does not verify storage or
+guarantee that the uploaded job cannot start later.
 
 In Ruida Configuration, select **Networked** and use **Test Connection** under
 UDP Settings to send an enquiry through the existing session. It waits for a
 UDP acknowledgment; it does not upload or start a job. Other normal session
 traffic may continue. The test's progress and result also appear in the Console.
 Test only when the laser is idle; a busy controller or
-pending data can make the result inconclusive. A timeout can also mean the
+unknown controller status prevents the test, and pending data can make the
+result inconclusive. A timeout can also mean the
 connection is busy. UDP acknowledgments are unsequenced and do not authenticate
 the device or verify job upload. If the address has changed, wait until the
 laser is idle and switch to USB and back to Networked before testing, so the

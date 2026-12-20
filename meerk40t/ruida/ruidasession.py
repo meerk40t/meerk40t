@@ -28,11 +28,21 @@ import queue
 import struct
 import time
 import threading
-from concurrent.futures import Future, InvalidStateError
+from concurrent.futures import Future
 
 from meerk40t.kernel import Service
 
-from .rdjob import ACK, NAK, ENQ, GET_SETTING, MEM_MACHINE_STATUS, named_upload_chunks
+from .rdjob import (
+    ACK,
+    ENQ,
+    GET_SETTING,
+    MACHINE_STATUS_JOB_RUNNING,
+    MACHINE_STATUS_MOVING,
+    MACHINE_STATUS_PART_END,
+    MEM_MACHINE_STATUS,
+    NAK,
+    named_upload_chunks,
+)
 
 from .ruidatransport import RuidaTransport, TransportTimeout, TransportError
 import meerk40t.ruida.udp_transport as udp
@@ -204,11 +214,12 @@ class RuidaSession:
             request = _NamedUpload(
                 filename, job_data, self.service.address, self.service.magic
             )
+            self._pending_uploads.add(request.future)
             try:
                 self.send_q.put_nowait(request)
             except queue.Full as e:
+                self._pending_uploads.discard(request.future)
                 raise TransportError("Ruida send queue is full") from e
-            self._pending_uploads.add(request.future)
         return request.future
 
     def queue_connection_test(self, address):
@@ -234,11 +245,12 @@ class RuidaSession:
                 raise TransportError(
                     self.service._("A connection test is already in progress")
                 )
+            self._pending_connection_tests.add(request.future)
             try:
                 self.send_q.put_nowait(request)
             except queue.Full as e:
+                self._pending_connection_tests.discard(request.future)
                 raise TransportError(self.service._("Ruida send queue is full")) from e
-            self._pending_connection_tests.add(request.future)
         return request.future
 
     def _execute_connection_test(self, request):
@@ -248,6 +260,8 @@ class RuidaSession:
             return
         self._ack_pending = True
         sent = False
+        completed = False
+        failure = None
         job_lock = self.service.driver.controller._job_lock
         locked = False
         try:
@@ -257,10 +271,13 @@ class RuidaSession:
                 not locked
                 or not self.service.spooler.is_idle
                 or controller._send_thread is not None
+                or controller.machine_status is None
                 or not controller._idle
             ):
                 raise TransportError(
-                    self.service._("Controller is busy; connection test not sent")
+                    self.service._(
+                        "Controller is busy or status is unknown; connection test not sent"
+                    )
                 )
             transport = self.transport
             if (
@@ -301,25 +318,27 @@ class RuidaSession:
                         self.service._("Unexpected response to Ruida connection test")
                     )
                 self.acks += 1
-                request.future.set_result(None)
-                return
+                completed = True
+                break
         except (TransportError, TransportTimeout, OSError) as e:
             if sent:
                 self._responding = False
-            request.future.set_exception(e)
+            failure = e
         finally:
             if locked:
                 job_lock.release()
             self._ack_pending = False
-            if not request.future.done():
+            if not completed and failure is None:
                 self._responding = False
-                request.future.set_exception(
-                    TransportError(
-                        self.service._("Ruida connection test failed unexpectedly")
-                    )
+                failure = TransportError(
+                    self.service._("Ruida connection test failed unexpectedly")
                 )
             with self._upload_lock:
                 self._pending_connection_tests.discard(request.future)
+            if failure is None:
+                request.future.set_result(None)
+            else:
+                request.future.set_exception(failure)
 
     def _execute_named_upload(self, request):
         """Run only on the handshaker thread; never retransmit an upload chunk."""
@@ -374,6 +393,7 @@ class RuidaSession:
             if (
                 not locked
                 or not self.service.spooler.is_idle
+                or self.service.spooler.queue
                 or controller._send_thread is not None
                 or controller.machine_status is None
                 or not controller._idle
@@ -413,6 +433,11 @@ class RuidaSession:
                 self.events(message)
                 self.close()
         finally:
+            if sent:
+                with self._upload_lock:
+                    controller._upload_waiting_for_idle = True
+                controller.machine_status = None
+                controller._idle = False
             if locked:
                 job_lock.release()
             self._ack_pending = False
@@ -461,6 +486,30 @@ class RuidaSession:
     @property
     def is_busy(self):
         return self._reply_pending or self._ack_pending
+
+    @property
+    def upload_blocks_spooling(self):
+        with self._upload_lock:
+            if self._pending_uploads:
+                return True
+            controller = self.service.driver.controller
+            if not controller._upload_waiting_for_idle:
+                return False
+            status = controller.machine_status
+            if (
+                self._shutdown
+                or not self.connected
+                or status is None
+                or status & (
+                    MACHINE_STATUS_MOVING
+                    | MACHINE_STATUS_PART_END
+                    | MACHINE_STATUS_JOB_RUNNING
+                )
+                or not controller._idle
+            ):
+                return True
+            controller._upload_waiting_for_idle = False
+            return False
 
     def abort_connect(self):
         if self.transport is not None:
@@ -602,13 +651,10 @@ class RuidaSession:
                     self._pending_connection_tests.clear()
                 try:
                     for future in pending_requests:
-                        try:
+                        if future.set_running_or_notify_cancel():
                             future.set_exception(
                                 TransportError("Ruida session stopped before request")
                             )
-                        except InvalidStateError:
-                            if not future.done():
-                                raise
                 finally:
                     self._ack_pending = False
                     self._reply_pending = False
