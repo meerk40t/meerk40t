@@ -50,31 +50,33 @@ class TestFileSVG(unittest.TestCase):
 
     def test_export_after_reloading_persisted_inkscape_operation(self):
         kernel = bootstrap.bootstrap()
-        self.addCleanup(kernel)
-        with TemporaryDirectory(dir=".") as directory:
-            filename = os.path.join(directory, "operation.svg")
-            config = os.path.join(directory, "operations.ini")
-            with open(filename, "w") as svg:
-                svg.write(
-                    '<svg xmlns="http://www.w3.org/2000/svg" '
-                    'xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape">'
-                    '<g type="op engrave" inkscape:label="Deck" /></svg>'
+        try:
+            with TemporaryDirectory(dir=".") as directory:
+                filename = os.path.join(directory, "operation.svg")
+                config = os.path.join(directory, "operations.ini")
+                with open(filename, "w") as svg:
+                    svg.write(
+                        '<svg xmlns="http://www.w3.org/2000/svg" '
+                        'xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape">'
+                        '<g type="op engrave" inkscape:label="Deck" /></svg>'
+                    )
+                kernel.console("operation* delete\n")
+                kernel.console(f"load {filename}\n")
+                elements = kernel.elements
+                op = next(elements.op_branch.flat(types="op engrave"))
+                elements._save_persistent_operation_tree(
+                    "test", [op], use_settings=Settings(None, config)
                 )
-            kernel.console("operation* delete\n")
-            kernel.console(f"load {filename}\n")
-            elements = kernel.elements
-            op = next(elements.op_branch.flat(types="op engrave"))
-            elements._save_persistent_operation_tree(
-                "test", [op], use_settings=Settings(None, config)
-            )
-            # Reopen the file so ConfigParser actually parses the saved keys.
-            ops, _ = elements.load_persistent_op_list(
-                "test", use_settings=Settings(None, config)
-            )
-            root = ET.Element("svg")
-            SVGWriter._write_operation(root, ops[0], "default")
-            group = ET.fromstring(ET.tostring(root))[0]
-            self.assertEqual(group.get("label"), "Deck")
+                # Reopen the file so ConfigParser actually parses the saved keys.
+                ops, _ = elements.load_persistent_op_list(
+                    "test", use_settings=Settings(None, config)
+                )
+                root = ET.Element("svg")
+                SVGWriter._write_operation(root, ops[0], "default")
+                group = ET.fromstring(ET.tostring(root))[0]
+                self.assertEqual(group.get("label"), "Deck")
+        finally:
+            kernel()
 
     def test_load_svg_image_with_large_png_text_chunk(self):
         """
