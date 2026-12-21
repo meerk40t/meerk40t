@@ -2,14 +2,82 @@ import os
 import unittest
 from base64 import b64encode
 from io import BytesIO
+from tempfile import TemporaryDirectory
+from xml.etree import ElementTree as ET
 
 from meerk40t.core.node.op_engrave import EngraveOpNode
+from meerk40t.core.svg_io import SVGWriter
 from meerk40t.core.units import Length
+from meerk40t.kernel.settings import Settings
 from meerk40t.svgelements import Image as SVGImage
 from test import bootstrap
 
 
 class TestFileSVG(unittest.TestCase):
+    def test_operation_with_truncated_namespace(self):
+        op = EngraveOpNode()
+        op.label = "Deck"
+        op.settings["{http"] = "//www.inkscape.org/namespaces/inkscape}label = Deck"
+        setattr(op, "{https", "//example.org}name = test")
+        op.settings["{https://example.org}name"] = "keep"
+        root = ET.Element("svg")
+        SVGWriter._write_operation(root, op, "default")
+        group = ET.fromstring(ET.tostring(root))[0]
+        self.assertEqual(group.get("label"), "Deck")
+        self.assertEqual(group.get("type"), "op engrave")
+        self.assertEqual(group.get("{https://example.org}name"), "keep")
+
+    def test_inkscape_operation_label_is_not_a_setting(self):
+        namespace = "http://www.inkscape.org/namespaces/inkscape"
+        key = f"{{{namespace}}}label"
+        filename = "test-inkscape-operation.svg"
+        with open(filename, "w") as svg:
+            svg.write(
+                f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:ink="{namespace}">'
+                '<g type="op engrave" ink:label="Deck" /></svg>'
+            )
+        self.addCleanup(os.remove, filename)
+        kernel = bootstrap.bootstrap()
+        try:
+            kernel.console("operation* delete\n")
+            kernel.console(f"load {filename}\n")
+            op = next(kernel.elements.op_branch.flat(types="op engrave"))
+            self.assertEqual(op.label, "Deck")
+            self.assertNotIn(key, op.settings)
+            self.assertNotIn(key, vars(op))
+        finally:
+            kernel()
+
+    def test_export_after_reloading_persisted_inkscape_operation(self):
+        kernel = bootstrap.bootstrap()
+        try:
+            with TemporaryDirectory(dir=".") as directory:
+                filename = os.path.join(directory, "operation.svg")
+                config = os.path.join(directory, "operations.ini")
+                with open(filename, "w") as svg:
+                    svg.write(
+                        '<svg xmlns="http://www.w3.org/2000/svg" '
+                        'xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape">'
+                        '<g type="op engrave" inkscape:label="Deck" /></svg>'
+                    )
+                kernel.console("operation* delete\n")
+                kernel.console(f"load {filename}\n")
+                elements = kernel.elements
+                op = next(elements.op_branch.flat(types="op engrave"))
+                elements._save_persistent_operation_tree(
+                    "test", [op], use_settings=Settings(None, config)
+                )
+                # Reopen the file so ConfigParser actually parses the saved keys.
+                ops, _ = elements.load_persistent_op_list(
+                    "test", use_settings=Settings(None, config)
+                )
+                root = ET.Element("svg")
+                SVGWriter._write_operation(root, ops[0], "default")
+                group = ET.fromstring(ET.tostring(root))[0]
+                self.assertEqual(group.get("label"), "Deck")
+        finally:
+            kernel()
+
     def test_load_svg_image_with_large_png_text_chunk(self):
         """
         SVGs can contain embedded PNGs with oversized compressed metadata chunks.
