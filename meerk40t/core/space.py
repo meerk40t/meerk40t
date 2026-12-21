@@ -104,6 +104,22 @@ class CoordinateSystem(Service):
     def origin_zero(self):
         return self.origin_x * self.width, self.origin_y * self.height
 
+    def scene_to_display(self, x, y):
+        """Express a scene point in the same coordinates as the primary rulers."""
+        ox, oy = self.origin_zero()
+        return (
+            x - ox if self.right_positive else ox - x,
+            y - oy if self.bottom_positive else oy - y,
+        )
+
+    def display_to_scene(self, x, y):
+        """Convert ruler coordinates to a scene point before applying a device view."""
+        ox, oy = self.origin_zero()
+        return (
+            ox + x if self.right_positive else ox - x,
+            oy + y if self.bottom_positive else oy - y,
+        )
+
     def update_bounds(self, x, y, width, height):
         self.x = float(Length(x))
         self.y = float(Length(y))

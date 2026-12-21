@@ -5,6 +5,8 @@ Shared functionality for position and dimension editing panels.
 
 import wx
 
+from meerk40t.core.units import Length
+
 
 class PositionDimensionMixin:
     """
@@ -26,6 +28,7 @@ class PositionDimensionMixin:
         self.offset_index = 0  # 0 to 8: tl tc tr cl cc cr bl bc br
         self.offset_x = 0.0
         self.offset_y = 0.0
+        self.conversion_x = self.conversion_y = 1.0
         self.position_x = 0.0
         self.position_y = 0.0
         self.position_h = 0.0
@@ -116,7 +119,29 @@ class PositionDimensionMixin:
         """
         pos_x = self.position_x + self.offset_x * self.position_w
         pos_y = self.position_y + self.offset_y * self.position_h
-        return pos_x, pos_y
+        x, y = self.context.space.scene_to_display(
+            pos_x * self.conversion_x, pos_y * self.conversion_y
+        )
+        return x / self.conversion_x, y / self.conversion_y
+
+    def set_reference_coordinate(self, axis, text):
+        """Move a reference point, keeping bounds and sizes in scene coordinates."""
+        is_x = axis == "x"
+        scale = self.conversion_x if is_x else self.conversion_y
+        view = self.context.device.view
+        value = float(
+            Length(
+                text,
+                unitless=scale,
+                relative_length=view.width if is_x else view.height,
+            )
+        )
+        if is_x:
+            x, _ = self.context.space.display_to_scene(value, 0)
+            self.position_x = x / scale - self.offset_x * self.position_w
+        else:
+            _, y = self.context.space.display_to_scene(0, value)
+            self.position_y = y / scale - self.offset_y * self.position_h
 
     def protected_update(self, update_func, *args, **kwargs):
         """

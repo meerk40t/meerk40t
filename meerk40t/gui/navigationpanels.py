@@ -1623,6 +1623,7 @@ class MovePanel(wx.Panel):
                     y = Length(substr[1])
                 except ValueError:
                     pass
+            x, y = self._display_preset(x, y)
             label = _(
                 "Left click to go to saved position\nRight click to save coordinates"
             )
@@ -1714,9 +1715,14 @@ class MovePanel(wx.Panel):
         self.btn_sizer.ShowItems(display_it)
         self.Layout()
 
+    def _display_preset(self, x, y):
+        # Presets are stored in scene space so a ruler change keeps their targets.
+        dx, dy = self.context.space.scene_to_display(float(x), float(y))
+        return Length(amount=dx), Length(amount=dy)
+
     def on_label_dclick(self, event):
         p = self.context
-        pos = p.device.current
+        pos = p.space.scene_to_display(*p.device.current)
         units = p.units_name
         xpos = Length(amount=pos[0], preferred_units=units)
         ypos = Length(amount=pos[1], preferred_units=units)
@@ -1735,8 +1741,9 @@ class MovePanel(wx.Panel):
                     y = Length(substr[1])
                 except ValueError:
                     return
-                self.text_position_x.SetValue(substr[0])
-                self.text_position_y.SetValue(substr[1])
+                x, y = self._display_preset(x, y)
+                self.text_position_x.SetValue(x.length_mm)
+                self.text_position_y.SetValue(y.length_mm)
                 self.on_button_navigate_move_to(None)
 
         return handler
@@ -1747,10 +1754,11 @@ class MovePanel(wx.Panel):
             try:
                 xlen = Length(self.text_position_x.GetValue())
                 ylen = Length(self.text_position_y.GetValue())
+                sx, sy = self.context.space.display_to_scene(float(xlen), float(ylen))
                 setattr(
                     self.context.root,
                     f"movepos{index}",
-                    f"{xlen.length_mm}|{ylen.length_mm}",
+                    f"{Length(amount=sx).length_mm}|{Length(amount=sy).length_mm}",
                 )
                 label = _(
                     "Left click to go to saved position\nRight click to save coordinates"
@@ -1783,7 +1791,8 @@ class MovePanel(wx.Panel):
                 unitless=UNITS_PER_PIXEL,
                 preferred_units=self.context.units_name,
             )
-            if not self.context.device.view.source_contains(float(pos_x), float(pos_y)):
+            sx, sy = self.context.space.display_to_scene(float(pos_x), float(pos_y))
+            if not self.context.device.view.source_contains(sx, sy):
                 dlg = wx.MessageDialog(
                     None,
                     _("Cannot move outside bed dimensions"),
@@ -1793,7 +1802,9 @@ class MovePanel(wx.Panel):
                 dlg.ShowModal()
                 dlg.Destroy()
                 return
-            self.context(f"move {pos_x} {pos_y}\n")
+            x_mm = Length(amount=sx).length_mm
+            y_mm = Length(amount=sy).length_mm
+            self.context(f"move {x_mm} {y_mm}\n")
         except ValueError:
             return
 
@@ -1812,8 +1823,9 @@ class MovePanel(wx.Panel):
         try:
             p = self.context
             units = p.units_name
-            xpos = Length(amount=pos[2], preferred_units=units)
-            ypos = Length(amount=pos[3], preferred_units=units)
+            x, y = p.space.scene_to_display(pos[2], pos[3])
+            xpos = Length(amount=x, preferred_units=units)
+            ypos = Length(amount=y, preferred_units=units)
             self.label_pos.SetLabel(
                 f"{round(xpos.preferred, 6):.1f}{units}\n{round(ypos.preferred, 6):.1f}{units}"
             )
@@ -1828,12 +1840,14 @@ class MovePanel(wx.Panel):
 
     def pane_show(self, *args):
         self.context.listen("driver;position", self.update_position_info)
+        self.context.listen("status;position", self.update_position_info)
         self.context.listen("emulator;position", self.update_position_info)
 
     # Not sure whether this is the right thing to do, if it's still locked and then
     # the pane gets hidden?! Let's call it a feature for now...
     def pane_hide(self, *args):
         self.context.unlisten("driver;position", self.update_position_info)
+        self.context.unlisten("status;position", self.update_position_info)
         self.context.unlisten("emulator;position", self.update_position_info)
 
 
