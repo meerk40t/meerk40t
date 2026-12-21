@@ -502,6 +502,7 @@ class PositionWidget(PositionDimensionMixin, StatusBarWidget):
                 )
             )
             # print ("Size: x0 = %.2f, conversion=%.5f, new=%.2f (units %s)" % (x0, conversion, x0/conversion, self.units_name))
+            self.conversion_x, self.conversion_y = conversion_x, conversion_y
             self.position_x = x0 / conversion_x
             self.position_y = y0 / conversion_y
             self.position_w = (x1 - x0) / conversion_x
@@ -679,18 +680,9 @@ class PositionWidget(PositionDimensionMixin, StatusBarWidget):
 
     def on_text_x_action(self, force):
         try:
-            pos_x = float(self.text_x.GetValue())
+            self.set_reference_coordinate("x", self.text_x.GetValue())
         except ValueError:
-            try:
-                pos_x = Length(
-                    self.text_x.GetValue(),
-                    relative_length=self.context.device.view.width,
-                    unitless=UNITS_PER_PIXEL,
-                    preferred_units=self.units_name,
-                )
-            except ValueError:
-                return
-        self.position_x = pos_x - self.offset_x * self.position_w
+            return
         if force:
             self.execute_xy_changes()
             self.context.signal("invalidate_layer", "emphasized")
@@ -698,20 +690,9 @@ class PositionWidget(PositionDimensionMixin, StatusBarWidget):
 
     def on_text_y_action(self, force):
         try:
-            pos_y = float(self.text_y.GetValue())
+            self.set_reference_coordinate("y", self.text_y.GetValue())
         except ValueError:
-            try:
-                pos_y = Length(
-                    self.text_y.GetValue(),
-                    relative_length=self.context.device.view.height,
-                    unitless=UNITS_PER_PIXEL,
-                    preferred_units=self.units_name,
-                )
-            except ValueError:
-                return
-
-        self.position_y = pos_y - self.offset_y * self.position_h
-
+            return
         if force:
             self.execute_xy_changes()
             self.context.signal("invalidate_layer", "emphasized")

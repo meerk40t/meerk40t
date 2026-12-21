@@ -1,3 +1,5 @@
+from typing import NamedTuple
+
 from meerk40t.core.units import UNITS_PER_INCH, Length
 from meerk40t.core.view import View
 from meerk40t.kernel import Service, signal_listener
@@ -7,6 +9,31 @@ def plugin(kernel, lifecycle=None):
     _ = kernel.translation
     if lifecycle == "register":
         kernel.add_service("space", CoordinateSystem(kernel))
+
+
+class RulerSpace(NamedTuple):
+    """Immutable ruler transform and percentage bases, in scene units."""
+
+    ox: float
+    oy: float
+    right_positive: bool
+    bottom_positive: bool
+    width: float
+    height: float
+
+    def scene_to_display(self, x, y):
+        """Express a scene point in the same coordinates as the primary rulers."""
+        return (
+            x - self.ox if self.right_positive else self.ox - x,
+            y - self.oy if self.bottom_positive else self.oy - y,
+        )
+
+    def display_to_scene(self, x, y):
+        """Convert ruler coordinates to a scene point before applying a device view."""
+        return (
+            self.ox + x if self.right_positive else self.ox - x,
+            self.oy + y if self.bottom_positive else self.oy - y,
+        )
 
 
 class CoordinateSystem(Service):
@@ -104,6 +131,23 @@ class CoordinateSystem(Service):
     def origin_zero(self):
         return self.origin_x * self.width, self.origin_y * self.height
 
+    @property
+    def rulers(self):
+        """Snapshot the geometry used to interpret pending coordinate entries."""
+        return RulerSpace(
+            *self.origin_zero(),
+            self.right_positive,
+            self.bottom_positive,
+            self.width,
+            self.height,
+        )
+
+    def scene_to_display(self, x, y):
+        return self.rulers.scene_to_display(x, y)
+
+    def display_to_scene(self, x, y):
+        return self.rulers.display_to_scene(x, y)
+
     def update_bounds(self, x, y, width, height):
         self.x = float(Length(x))
         self.y = float(Length(y))
@@ -117,5 +161,6 @@ class CoordinateSystem(Service):
             flip_y=not self.bottom_positive,
             swap_xy=self.swap_xy,
         )
+        self.signal("space;changed")
         self.signal("invalidate_layer")
         self.signal("refresh_scene", "Scene")

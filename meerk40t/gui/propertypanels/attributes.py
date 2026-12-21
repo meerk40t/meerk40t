@@ -1142,6 +1142,7 @@ class PositionSizePanel(PositionDimensionMixin, wx.Panel):
         # Calculate position at reference point
         ref_x = x + w * self.offset_x
         ref_y = y + h * self.offset_y
+        ref_x, ref_y = self.context.space.scene_to_display(ref_x, ref_y)
 
         self.text_x.SetValue(
             f"{Length(amount=ref_x, preferred_units=units, digits=4).preferred_length}"
@@ -1175,6 +1176,7 @@ class PositionSizePanel(PositionDimensionMixin, wx.Panel):
         # Apply offset based on reference point
         ref_x = bb[0] + (bb[2] - bb[0]) * self.offset_x
         ref_y = bb[1] + (bb[3] - bb[1]) * self.offset_y
+        newx, newy = self.context.space.display_to_scene(newx, newy)
         dx = newx - ref_x
         dy = newy - ref_y
         if dx != 0 or dy != 0:

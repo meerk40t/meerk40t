@@ -1559,6 +1559,7 @@ class MovePanel(wx.Panel):
         kwds["style"] = kwds.get("style", 0) | wx.TAB_TRAVERSAL
         wx.Panel.__init__(self, *args, **kwds)
         self.context = context
+        self._rulers = context.space.rulers
         self.context.themes.set_window_colors(self)
 
         self.SetHelpText("move")
@@ -1611,23 +1612,10 @@ class MovePanel(wx.Panel):
                 y = Length(self.context.elements.length_y("50%"))
             else:
                 y = Length(self.context.elements.length_y("0%"))
-            gotostr = self.context.root.setting(
+            self.context.root.setting(
                 str, f"movepos{idx}", f"{x.length_mm}|{y.length_mm}"
             )
-            if gotostr:
-                substr = gotostr.split("|")
-                if len(substr) < 2:
-                    return
-                try:
-                    x = Length(substr[0])
-                    y = Length(substr[1])
-                except ValueError:
-                    pass
-            label = _(
-                "Left click to go to saved position\nRight click to save coordinates"
-            )
-            label += "\n" + _("Current: ") + f"{x.length_mm}, {y.length_mm}"
-            btn.SetToolTip(label)
+            self._update_preset_tip(idx)
 
         self.label_pos = wxStaticText(self, wx.ID_ANY, "---")
         self.__set_properties()
@@ -1714,51 +1702,71 @@ class MovePanel(wx.Panel):
         self.btn_sizer.ShowItems(display_it)
         self.Layout()
 
+    def _pending_target(self):
+        # Signals are deferred. Always parse with the rulers that drew the fields.
+        rulers = self._rulers
+        x = Length(
+            self.text_position_x.GetValue(),
+            relative_length=rulers.width,
+            unitless=UNITS_PER_PIXEL,
+        )
+        y = Length(
+            self.text_position_y.GetValue(),
+            relative_length=rulers.height,
+            unitless=UNITS_PER_PIXEL,
+        )
+        return rulers.display_to_scene(float(x), float(y))
+
+    def _set_target(self, sx, sy):
+        self._rulers = self.context.space.rulers
+        x, y = self._rulers.scene_to_display(sx, sy)
+        self.text_position_x.SetValue(Length(amount=x).length_mm)
+        self.text_position_y.SetValue(Length(amount=y).length_mm)
+
+    def _preset(self, index):
+        # Presets stay in scene space when the rulers change.
+        x, y = getattr(self.context.root, f"movepos{index}", "").split("|")
+        return float(Length(x)), float(Length(y))
+
+    def _update_preset_tip(self, index):
+        label = _("Left click to go to saved position\nRight click to save coordinates")
+        try:
+            x, y = self.context.space.scene_to_display(*self._preset(index))
+            label += "\n" + _("Current: ") + (
+                f"{Length(amount=x).length_mm}, {Length(amount=y).length_mm}"
+            )
+        except ValueError:
+            pass
+        self.small_buttons[index].SetToolTip(label)
+
     def on_label_dclick(self, event):
-        p = self.context
-        pos = p.device.current
-        units = p.units_name
-        xpos = Length(amount=pos[0], preferred_units=units)
-        ypos = Length(amount=pos[1], preferred_units=units)
-        self.text_position_x.SetValue(f"{round(xpos.preferred, 6):.1f}{units}")
-        self.text_position_y.SetValue(f"{round(ypos.preferred, 6):.1f}{units}")
+        self._rulers = self.context.space.rulers
+        x, y = self._formatted_position(*self.context.device.current)
+        self.text_position_x.SetValue(x)
+        self.text_position_y.SetValue(y)
 
     def on_left(self, index):
         def handler(event):
-            gotostr = getattr(self.context.root, f"movepos{index}", "")
-            if gotostr:
-                substr = gotostr.split("|")
-                if len(substr) < 2:
-                    return
-                try:
-                    x = Length(substr[0])
-                    y = Length(substr[1])
-                except ValueError:
-                    return
-                self.text_position_x.SetValue(substr[0])
-                self.text_position_y.SetValue(substr[1])
-                self.on_button_navigate_move_to(None)
+            try:
+                self._set_target(*self._preset(index))
+            except ValueError:
+                return
+            self.on_button_navigate_move_to(None)
 
         return handler
 
     def on_right(self, index):
         def handler(event):
-            btn = event.GetEventObject()
             try:
-                xlen = Length(self.text_position_x.GetValue())
-                ylen = Length(self.text_position_y.GetValue())
-                setattr(
-                    self.context.root,
-                    f"movepos{index}",
-                    f"{xlen.length_mm}|{ylen.length_mm}",
-                )
-                label = _(
-                    "Left click to go to saved position\nRight click to save coordinates"
-                )
-                label += "\n" + _("Current: ") + f"{xlen.length_mm}, {ylen.length_mm}"
-                btn.SetToolTip(label)
+                sx, sy = self._pending_target()
             except ValueError:
-                pass
+                return
+            setattr(
+                self.context.root,
+                f"movepos{index}",
+                f"{Length(amount=sx).length_mm}|{Length(amount=sy).length_mm}",
+            )
+            self._update_preset_tip(index)
 
         return handler
 
@@ -1769,21 +1777,8 @@ class MovePanel(wx.Panel):
         self, event=None
     ):  # wxGlade: Navigation.<event_handler>
         try:
-            x = self.text_position_x.GetValue()
-            y = self.text_position_y.GetValue()
-            pos_x = Length(
-                x,
-                relative_length=self.context.space.display.width,
-                unitless=UNITS_PER_PIXEL,
-                preferred_units=self.context.units_name,
-            )
-            pos_y = Length(
-                y,
-                relative_length=self.context.space.display.height,
-                unitless=UNITS_PER_PIXEL,
-                preferred_units=self.context.units_name,
-            )
-            if not self.context.device.view.source_contains(float(pos_x), float(pos_y)):
+            sx, sy = self._pending_target()
+            if not self.context.device.view.source_contains(sx, sy):
                 dlg = wx.MessageDialog(
                     None,
                     _("Cannot move outside bed dimensions"),
@@ -1793,47 +1788,72 @@ class MovePanel(wx.Panel):
                 dlg.ShowModal()
                 dlg.Destroy()
                 return
-            self.context(f"move {pos_x} {pos_y}\n")
+            x_mm = Length(amount=sx).length_mm
+            y_mm = Length(amount=sy).length_mm
+            self.context(f"move {x_mm} {y_mm}\n")
         except ValueError:
+            return
+
+    def _formatted_position(self, sx, sy):
+        units = self.context.units_name
+        x, y = self.context.space.scene_to_display(sx, sy)
+        xpos = Length(amount=x, preferred_units=units)
+        ypos = Length(amount=y, preferred_units=units)
+        return (
+            f"{round(xpos.preferred, 6):.1f}{units}",
+            f"{round(ypos.preferred, 6):.1f}{units}",
+        )
+
+    def _show_position(self, sx, sy):
+        try:
+            x, y = self._formatted_position(sx, sy)
+            self.label_pos.SetLabel(f"{x}\n{y}")
+            self.label_pos.Refresh()
+            self.Layout()
+            self.Refresh()
+        except (ValueError, RuntimeError):
             return
 
     @dispatch_to_main_thread
     def update_position_info(self, origin, pos):
-        # origin, pos
+        if pos is not None and origin in (self.context.device.path, "lhystudios"):
+            self._show_position(pos[2], pos[3])
 
-        if pos is None:
-            return
-        service = self.context.device
-        # Might not come from the right device...
-        if origin not in (service.path, "lhystudios"):
-            # wrong device...
-            return
-        # New position...
-        try:
-            p = self.context
-            units = p.units_name
-            xpos = Length(amount=pos[2], preferred_units=units)
-            ypos = Length(amount=pos[3], preferred_units=units)
-            self.label_pos.SetLabel(
-                f"{round(xpos.preferred, 6):.1f}{units}\n{round(ypos.preferred, 6):.1f}{units}"
-            )
-        except (ValueError, RuntimeError):
-            # Already destroyed or invalid
-            return
-        self.label_pos.Refresh()
-        # button_info_sizer.Layout()
-        # self.GetSizer().Layout()
-        self.Layout()
-        self.Refresh()
+    @dispatch_to_main_thread
+    def on_status_position(self, origin, pos):
+        # GRBL has already updated device.current via the inverse device view.
+        # The status payload can differ from it with scaling or margins.
+        if origin == self.context.device.path:
+            self._show_position(*self.context.device.current)
+
+    @dispatch_to_main_thread
+    def on_space_changed(self, origin=None, *args):
+        rulers = self.context.space.rulers
+        if rulers != self._rulers:
+            try:
+                self._set_target(*self._pending_target())
+            except ValueError:
+                # An unfinished entry cannot be safely reinterpreted.
+                self._rulers = rulers
+                self.text_position_x.SetValue("")
+                self.text_position_y.SetValue("")
+            for index in range(len(self.small_buttons)):
+                self._update_preset_tip(index)
+        self._show_position(*self.context.device.current)
 
     def pane_show(self, *args):
         self.context.listen("driver;position", self.update_position_info)
+        self.context.listen("status;position", self.on_status_position)
+        self.context.listen("space;changed", self.on_space_changed)
         self.context.listen("emulator;position", self.update_position_info)
+        self.on_space_changed()
 
     # Not sure whether this is the right thing to do, if it's still locked and then
     # the pane gets hidden?! Let's call it a feature for now...
     def pane_hide(self, *args):
         self.context.unlisten("driver;position", self.update_position_info)
+        self.context.unlisten("status;position", self.on_status_position)
+        self.context.unlisten("space;changed", self.on_space_changed)
         self.context.unlisten("emulator;position", self.update_position_info)
 
 

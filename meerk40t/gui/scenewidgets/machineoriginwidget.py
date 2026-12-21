@@ -49,40 +49,15 @@ class MachineOriginWidget(Widget):
         margin = 5000
         space = self.scene.context.space
 
-        # Get the actual machine origin coordinates
-        origin_x, origin_y = space.origin_zero()
-
-        # Determine arrow directions based on coordinate system orientation
-        arrow_length = 50000  # Length of the arrow in device units
-
-        # X-axis direction: positive X should point right if right_positive, left otherwise
-        if space.right_positive:
-            x_end_x, x_end_y = origin_x + arrow_length, origin_y + 0
-            x_arrow1_x, x_arrow1_y = origin_x + arrow_length - 5000, origin_y + 5000
-            x_arrow2_x, x_arrow2_y = origin_x + arrow_length - 5000, origin_y - 5000
-        else:
-            x_end_x, x_end_y = origin_x - arrow_length, origin_y + 0
-            x_arrow1_x, x_arrow1_y = origin_x - arrow_length + 5000, origin_y + 5000
-            x_arrow2_x, x_arrow2_y = origin_x - arrow_length + 5000, origin_y - 5000
-
-        # Y-axis direction: positive Y should point down if bottom_positive, up otherwise
-        if space.bottom_positive:
-            y_end_x, y_end_y = origin_x + 0, origin_y + arrow_length
-            y_arrow1_x, y_arrow1_y = origin_x + 5000, origin_y + arrow_length - 5000
-            y_arrow2_x, y_arrow2_y = origin_x - 5000, origin_y + arrow_length - 5000
-        else:
-            y_end_x, y_end_y = origin_x + 0, origin_y - arrow_length
-            y_arrow1_x, y_arrow1_y = origin_x + 5000, origin_y - arrow_length + 5000
-            y_arrow2_x, y_arrow2_y = origin_x - 5000, origin_y - arrow_length + 5000
-
-        # Convert device coordinates to scene coordinates using space.display.iposition
-        origin_dx, origin_dy = space.display.iposition(origin_x, origin_y)
-        x_end_dx, x_end_dy = space.display.iposition(x_end_x, x_end_y)
-        x_arrow1_dx, x_arrow1_dy = space.display.iposition(x_arrow1_x, x_arrow1_y)
-        x_arrow2_dx, x_arrow2_dy = space.display.iposition(x_arrow2_x, x_arrow2_y)
-        y_end_dx, y_end_dy = space.display.iposition(y_end_x, y_end_y)
-        y_arrow1_dx, y_arrow1_dy = space.display.iposition(y_arrow1_x, y_arrow1_y)
-        y_arrow2_dx, y_arrow2_dy = space.display.iposition(y_arrow2_x, y_arrow2_y)
+        # The graphics context already uses scene coordinates.
+        point = space.display_to_scene
+        origin_dx, origin_dy = point(0, 0)
+        x_end_dx, x_end_dy = point(50000, 0)
+        x_arrow1_dx, x_arrow1_dy = point(45000, 5000)
+        x_arrow2_dx, x_arrow2_dy = point(45000, -5000)
+        y_end_dx, y_end_dy = point(0, 50000)
+        y_arrow1_dx, y_arrow1_dy = point(5000, 45000)
+        y_arrow2_dx, y_arrow2_dy = point(-5000, 45000)
 
         gc.SetBrush(self.brush)
         try:
