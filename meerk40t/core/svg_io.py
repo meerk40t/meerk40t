@@ -637,13 +637,17 @@ class SVGWriter:
                         elif direction == "out":
                             setattr(node, key, settings_value)
 
+        # ConfigParser can split expanded XML names at the URI colon,
+        # leaving a key like "{http" in previously saved operations.
+        def truncated_namespace(key):
+            return key.startswith("{") and "}" not in key
+
         saved_attributes = []
         if hasattr(node, "settings"):
             try:
                 for key, value in node.settings.items():
                     saved_attributes.append(key)
-                    if not key:
-                        # If key is None, do not save.
+                    if not key or truncated_namespace(key):
                         continue
                     if key.startswith("_"):
                         continue
@@ -660,6 +664,7 @@ class SVGWriter:
             if (
                 not key
                 or key.startswith("_")
+                or truncated_namespace(key)
                 or key in saved_attributes
                 or value is None
             ):
@@ -1717,6 +1722,12 @@ class SVGProcessor:
                 e_dict["stroke"] = Color(e_dict.get("stroke"))
             if "fill" in e_dict:
                 e_dict["fill"] = Color(e_dict.get("fill"))
+            # Keep the label out of settings even with a different XML prefix.
+            ink_label = e_dict.pop(
+                "{http://www.inkscape.org/namespaces/inkscape}label", None
+            )
+            if not _label and ink_label:
+                _label = ink_label
             for attr in ("type", "id", "label"):
                 if attr in e_dict:
                     del e_dict[attr]
