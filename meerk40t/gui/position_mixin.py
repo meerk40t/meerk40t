@@ -133,7 +133,7 @@ class PositionDimensionMixin:
             Length(
                 text,
                 unitless=scale,
-                relative_length=view.width if is_x else view.height,
+                relative_length=view.unit_width if is_x else view.unit_height,
             )
         )
         if is_x:

@@ -4,7 +4,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 from meerk40t.core.space import CoordinateSystem
-from meerk40t.core.units import UNITS_PER_MM as MM, Length
+from meerk40t.core.units import UNITS_PER_MM as MM
+from meerk40t.core.units import UNITS_PER_PIXEL, Length
 from meerk40t.core.view import View
 from meerk40t.gui.navigationpanels import MovePanel
 from meerk40t.gui.position_mixin import PositionDimensionMixin
@@ -22,13 +23,26 @@ class TestCoordinateSpace(unittest.TestCase):
         space.update_bounds(0, 0, "750mm", "460mm")
         self.space = space
         self.context = Mock(space=space, units_name="mm")
+        self.context.root.movepos0 = self.context.root.movepos1 = ""
         self.context.device.view = View("750mm", "460mm", dpi_x=25.4, dpi_y=25.4)
         self.context.device.view.transform(flip_y=True)
         self.context.device.path = "grbl"
-        self.panel = Mock(spec=MovePanel, context=self.context)
+        # Exercise the actual panel callbacks without creating a native window.
+        self.panel = MovePanel.__new__(MovePanel)
+        self.panel.context = self.context
+        self.panel.Layout = Mock()
+        self.panel.Refresh = Mock()
         self.panel.text_position_x = Mock()
         self.panel.text_position_y = Mock()
         self.panel.label_pos = Mock()
+        self.panel.small_buttons = [Mock(), Mock()]
+        self.context.device.current = (12 * MM, 50 * MM)
+        for field in (self.panel.text_position_x, self.panel.text_position_y):
+            field.GetValue.return_value = "0mm"
+            field.SetValue.side_effect = lambda text, f=field: setattr(
+                f.GetValue, "return_value", text
+            )
+        self.panel._rulers = space.rulers
 
     def test_corners_and_offset_origin(self):
         for x, y in ((0, 0), (0, 1), (1, 0), (1, 1), (0.5, 0.5)):
@@ -93,9 +107,6 @@ class TestCoordinateSpace(unittest.TestCase):
         MovePanel.on_right(self.panel, 1)(Mock())
         self.assertEqual(self.context.root.movepos1, "12.0mm|50.0mm")
         self.space.origin_y, self.space.bottom_positive = 0, True
-        self.panel._display_preset.side_effect = lambda x, y: MovePanel._display_preset(
-            self.panel, x, y
-        )
         MovePanel.on_left(self.panel, 1)(None)
         self.panel.text_position_y.SetValue.assert_called_with("50.0mm")
 
@@ -136,3 +147,83 @@ class TestCoordinateSpace(unittest.TestCase):
         end = y_path.AddLineToPoint.call_args_list[0].args[0]
         self.assertAlmostEqual(start[1] / MM, 460)
         self.assertLess(end[1], start[1])
+
+    def test_coordinate_change_preserves_pending_move_and_stationary_readout(self):
+        self.panel.text_position_x.SetValue("12mm")
+        self.panel.text_position_y.SetValue("410mm")
+        self.panel.pane_show()
+        callbacks = dict(call.args for call in self.context.listen.call_args_list)
+        self.space.origin_y, self.space.bottom_positive = 0, True
+        self.space.update(None)
+        self.space.signal.assert_any_call("space;changed")
+        callbacks["space;changed"]("space")
+        self.context.assert_not_called()
+        self.panel.label_pos.SetLabel.assert_called_with("12.0mm\n50.0mm")
+        self.assertEqual(self.panel.text_position_y.GetValue(), "50.0mm")
+        self.panel.on_button_navigate_move_to()
+        self.context.assert_called_once_with("move 12.0mm 50.0mm\n")
+        self.panel.pane_hide()
+        self.context.unlisten.assert_any_call(
+            "space;changed", callbacks["space;changed"]
+        )
+
+    def test_move_before_deferred_notification(self):
+        self.panel.text_position_y.SetValue("410mm")
+        self.space.origin_y, self.space.bottom_positive = 0, True
+        self.panel.on_button_navigate_move_to()
+        self.context.assert_called_once_with("move 0.0mm 50.0mm\n")
+
+    def test_hidden_pane_preserves_percentage_target_across_resize(self):
+        self.panel.text_position_y.SetValue("50%")
+        self.space.update_bounds(0, 0, "750mm", "430mm")
+        self.panel.pane_show()
+        self.assertEqual(self.panel.text_position_y.GetValue(), "200.0mm")
+        self.panel.on_button_navigate_move_to()
+        self.context.assert_called_once_with("move 0.0mm 230.0mm\n")
+
+    def test_preset_and_move_parse_identically(self):
+        self.panel.text_position_x.SetValue("96")
+        self.panel.text_position_y.SetValue("25%")
+        self.panel.on_right(0)(Mock())
+        self.panel.on_button_navigate_move_to()
+        x = Length(amount=96 * UNITS_PER_PIXEL).length_mm
+        self.assertEqual(self.context.root.movepos0, f"{x}|345.0mm")
+        self.context.assert_called_once_with(f"move {x} 345.0mm\n")
+
+    def test_percentage_uses_unscaled_dimension(self):
+        panel = PositionDimensionMixin()
+        panel._init_position_state()
+        panel.context = self.context
+        panel.conversion_y = MM
+        self.context.device.view.height = str(460 * MM)
+        panel.set_reference_coordinate("y", "25%")
+        self.assertAlmostEqual(panel.position_y, 345)
+
+    def test_status_uses_same_scene_position_as_double_click(self):
+        self.context.device.view.transform(flip_y=True, user_scale_y=1.1)
+        self.context.device.current = self.context.device.view.iposition(12, 410)
+        self.panel.pane_show()
+        callbacks = dict(call.args for call in self.context.listen.call_args_list)
+        callbacks["status;position"]("grbl", (0, 0, 12 * MM, 55 * MM))
+        self.panel.on_label_dclick(None)
+        self.panel.label_pos.SetLabel.assert_called_with("12.0mm\n372.7mm")
+        self.assertEqual(self.panel.text_position_y.GetValue(), "372.7mm")
+
+    def test_incomplete_target_is_cleared_on_direction_change(self):
+        self.panel.text_position_x.SetValue("12mm")
+        self.panel.text_position_y.SetValue("")
+        self.space.bottom_positive = True
+        self.panel.on_space_changed()
+        self.assertEqual(self.panel.text_position_x.GetValue(), "")
+        self.assertEqual(self.panel.text_position_y.GetValue(), "")
+        self.panel.on_button_navigate_move_to()
+        self.context.assert_not_called()
+
+    def test_direction_change_updates_tooltip_without_changing_preset(self):
+        self.context.root.movepos0 = "10mm|50mm"
+        self.space.origin_x, self.space.right_positive = 1, False
+        self.panel.on_space_changed()
+        tip = self.panel.small_buttons[0].SetToolTip.call_args.args[0]
+        self.assertIn("740.0mm, 410.0mm", tip)
+        self.panel.on_left(0)(None)
+        self.context.assert_called_once_with("move 10.0mm 50.0mm\n")
