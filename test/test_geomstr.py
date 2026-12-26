@@ -519,6 +519,23 @@ class TestGeomstr(unittest.TestCase):
 
             self.assertAlmostEqual(complex(c.center), path.arc_center(0))
 
+    def test_geomstr_arc_bbox(self):
+        """
+        A circle with a small gap reaches the full extent of the circle on all sides, wherever it starts.
+        """
+        for degrees in range(5, 360, 10):
+            for sweep in (355, -355):
+                start = math.radians(degrees)
+                end = math.radians(degrees + sweep)
+                points = [
+                    50 * complex(math.cos(t), math.sin(t))
+                    for t in (start, (start + end) / 2, end)
+                ]
+                path = Geomstr()
+                path.arc(*points)
+                for value, expected in zip(path.bbox(), (-50, -50, 50, 50)):
+                    self.assertAlmostEqual(value, expected, delta=0.1)
+
     def test_geomstr_arc_radius(self):
         for i in range(1000):
             start = random_point()
